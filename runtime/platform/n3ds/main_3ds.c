@@ -6,6 +6,13 @@
 #include <stdio.h>
 #include "ps.h"
 
+/* Journal de débogage : chaque étape est écrite (et fermée) tout de suite ; après un plantage,
+ * la dernière ligne de sdmc:/3ds/hps_log.txt indique où le programme s'est arrêté. */
+void ps_trace(const char *msg) {
+    FILE *f = fopen("sdmc:/3ds/hps_log.txt", "a");
+    if (f) { fputs(msg, f); fputc('\n', f); fclose(f); }
+}
+
 void gfx_exit(void);
 const char *gfx_error(void);
 
@@ -16,19 +23,24 @@ static float axis(int v) {                      /* -156..156 -> -1..1 avec zone 
 }
 
 int main(void) {
+    { FILE *f = fopen("sdmc:/3ds/hps_log.txt", "w"); if (f) { fputs("debut\n", f); fclose(f); } }   /* journal neuf */
     gfxInitDefault();
+    ps_trace("gfxInitDefault ok");
     gfxSet3D(false);
     gfx_init(NULL);
+    ps_trace("gfx_init termine");
     if (gfx_error()) {                              /* seul cas où l'écran du bas affiche du texte : GPU inutilisable */
         consoleInit(GFX_BOTTOM, NULL);
         printf("ERREUR GPU : %s\n\nUtilisez la version 'secours'\n(make -f Makefile.3ds SOFT=1)\n\nSTART = quitter\n", gfx_error());
         while (aptMainLoop()) { hidScanInput(); if (hidKeysDown() & KEY_START) break; gspWaitForVBlank(); }
         gfx_exit(); gfxExit(); return 1;
     }
-    audio_out_init();
+    ps_trace(audio_out_init() ? "audio ok" : "audio indisponible (dspfirm.cdc absent ?)");
 
     static App app;
     app_init(&app, -1);
+    ps_trace("app_init ok");
+    int frameNo = 0;
     u64 last = osGetTime();
 
     while (aptMainLoop() && !app.quit) {
@@ -60,9 +72,12 @@ int main(void) {
         float dt = (now - last) / 1000.0f;
         last = now;
         if (dt > 0.05f) dt = 0.05f;
+        if (frameNo < 3) ps_trace("image: update");
         app_update(&app, &in, dt);
         audio_out_update();
-        app_render(&app);                          /* GPU : synchro verticale dans C3D_FrameBegin */
+        if (frameNo < 3) ps_trace("image: render");
+        app_render(&app);
+        if (frameNo < 3) { ps_trace("image: fin"); frameNo++; }                          /* GPU : synchro verticale dans C3D_FrameBegin */
     }
     audio_out_exit();
     gfx_exit();
