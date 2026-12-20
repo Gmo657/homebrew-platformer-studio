@@ -8,6 +8,8 @@
 #include <string.h>
 #include "ps.h"
 
+void ps_trace(const char *msg);                 /* journal sdmc:/3ds/hps_log.txt (défini dans main_3ds.c) */
+
 extern const u8 vshader_shbin[];
 extern const u32 vshader_shbin_size;
 
@@ -84,14 +86,17 @@ void gfx_level(const SceneData *sc) {
 
 void gfx_init(const SceneData *sc) {
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
+    ps_trace("gfx: C3D_Init ok");
     top = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
     C3D_RenderTargetSetOutput(top, GFX_TOP, GFX_LEFT, TOP_TRANSFER_FLAGS);
+    ps_trace("gfx: cible de rendu ok");
 
     dvlb = DVLB_ParseFile((u32 *)vshader_shbin, vshader_shbin_size);
     if (!dvlb || dvlb->numDVLE < 1) { initErr = "shader PICA invalide (DVLB_ParseFile)"; return; }
     shaderProgramInit(&prog);
     shaderProgramSetVsh(&prog, &dvlb->DVLE[0]);
     C3D_BindProgram(&prog);
+    ps_trace("gfx: shader lie ok");
     uProj = shaderInstanceGetUniformLocation(prog.vertexShader, "projection");
     uTint = shaderInstanceGetUniformLocation(prog.vertexShader, "tint");
     if (uProj < 0 || uTint < 0) { initErr = "uniformes shader introuvables"; return; }
@@ -106,12 +111,14 @@ void gfx_init(const SceneData *sc) {
     C3D_TexEnvSrc(env, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
     C3D_TexEnvFunc(env, C3D_Both, GPU_REPLACE);
     C3D_CullFace(GPU_CULL_NONE);
+    ps_trace("gfx: etats GPU ok");
 
     /* Cube unitaire partagé (blanc : la couleur vient de la teinte) */
     vCube = (Vtx *)linearAlloc(sizeof(Vtx) * 36);
     emit_box(vCube, v3(0, 0, 0), v3(0.5f, 0.5f, 0.5f), 0xFFFFFF);
     GSPGPU_FlushDataCache(vCube, sizeof(Vtx) * 36);
     setup_buf(&bufCube, vCube);
+    ps_trace("gfx: cube ok");
 
     /* Quad 2D pour le HUD : [0,1]x[0,1] */
     vQuad = (Vtx *)linearAlloc(sizeof(Vtx) * 6);
@@ -119,14 +126,17 @@ void gfx_init(const SceneData *sc) {
     for (int i = 0; i < 6; i++) { vQuad[i].x = q[i][0]; vQuad[i].y = q[i][1]; vQuad[i].z = 0; vQuad[i].r = vQuad[i].g = vQuad[i].b = vQuad[i].a = 255; }
     GSPGPU_FlushDataCache(vQuad, sizeof(Vtx) * 6);
     setup_buf(&bufQuad, vQuad);
+    ps_trace("gfx: quad ok");
 
     for (int i = 0; i < 2; i++) {                     /* personnage importé : transformé et éclairé par le CPU */
         vMesh[i] = (Vtx *)linearAlloc(sizeof(Vtx) * PS_MAX_TRIS * 3);
         setup_buf(&bufMesh[i], vMesh[i]);
     }
 
+    ps_trace("gfx: tampons personnage ok");
     Mtx_OrthoTilt(&orthoM, 0.0f, GFX_W, GFX_H, 0.0f, 0.0f, 1.0f, true);   /* y vers le bas, pixels */
     gfx_level(sc);
+    ps_trace("gfx: niveau ok");
 }
 
 void gfx_begin(uint32_t sky, Vec3 eye, Vec3 target, float fovDeg) {
