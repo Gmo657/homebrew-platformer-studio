@@ -47,6 +47,7 @@ int main(int argc, char **argv) {
         int n = atoi(mode + 4);
         for (int i = 0; i < n; i++) { in.rx = 1.0f; app_update(&app, &in, 1.0f / 60.0f); in.rx = 0; app_update(&app, &in, 1.0f / 60.0f); }
     }
+    if (strcmp(mode, "credits") == 0) { in.reset = true; app_update(&app, &in, 1.0f / 60.0f); in.reset = false; }
     for (int i = 0; i < frames; i++) {
         memset(&in, 0, sizeof in); in.px = in.py = -1;
         if (play) {

@@ -187,7 +187,7 @@ void text_draw(int x, int y, int scale, const char *s, uint32_t color);
 int  text_width(const char *s, int scale);
 
 typedef struct {
-    int screen;                  /* 0 titre, 1 menu des niveaux, 2 jeu */
+    int screen;                  /* 0 titre, 1 menu des niveaux, 2 jeu, 3 crédits */
     float t;
     int sel, cur, nlev;
     bool done[PS_MAX_LEVELS];
