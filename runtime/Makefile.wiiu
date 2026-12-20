@@ -1,0 +1,48 @@
+# Wii U : make -f Makefile.wiiu   (nécessite devkitPro + devkitPPC + WUT : pacman -S wiiu-dev)
+ifeq ($(strip $(DEVKITPRO)),)
+$(error "DEVKITPRO non défini : installez devkitPro et exportez DEVKITPRO")
+endif
+include $(DEVKITPRO)/wut/share/wut_rules
+
+TARGET  := gamewiiu
+BUILD   := build/wiiu
+
+ARCH    := -mcpu=750 -meabi -mhard-float
+CFLAGS  := -g -Wall -O2 -ffunction-sections -std=gnu11 $(ARCH) \
+           -D__WIIU__ -D__WUT__ -Iinclude -I$(WUT_ROOT)/include
+LDFLAGS := -g $(ARCH) $(RPXSPECS) -Wl,-Map,$(BUILD)/$(TARGET).map
+LIBS    := -L$(WUT_ROOT)/lib -lwut -lm
+
+SRC := src/render.c src/gfx_soft.c src/scene_load.c src/audio.c src/game.c src/app.c platform/wiiu/main_wiiu.c platform/wiiu/audio_none.c generated/scene_data.c
+OBJ := $(patsubst %.c,$(BUILD)/%.o,$(SRC))
+
+# Paquet Aroma .wuhb avec icône et écrans de démarrage (optionnels) :
+#   make wuhb APP_NAME=... APP_SHORT=... APP_AUTHOR=... ICON=icon128.png TV=tv1280x720.png DRC=drc854x480.png
+APP_NAME   ?= PlatformStudio
+APP_SHORT  ?= PlatformStudio
+APP_AUTHOR ?= PlatformStudio
+ICON ?=
+TV   ?=
+DRC  ?=
+WUHB_OPT := --name="$(APP_NAME)" --short-name="$(APP_SHORT)" --author="$(APP_AUTHOR)" \
+            $(if $(ICON),--icon=$(ICON)) $(if $(TV),--tv-image=$(TV)) $(if $(DRC),--drc-image=$(DRC))
+
+all: $(TARGET).rpx
+
+$(BUILD)/%.o: %.c include/ps.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/$(TARGET).elf: $(OBJ)
+	$(CC) $(LDFLAGS) $(OBJ) $(LIBS) -o $@
+
+$(TARGET).rpx: $(BUILD)/$(TARGET).elf
+	elf2rpl $< $@
+
+wuhb: $(TARGET).rpx
+	wuhbtool $(TARGET).rpx $(TARGET).wuhb $(WUHB_OPT)
+
+clean:
+	rm -rf build/wiiu $(TARGET).rpx $(TARGET).wuhb
+
+.PHONY: all clean wuhb

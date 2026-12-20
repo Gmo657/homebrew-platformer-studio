@@ -1,1 +1,245 @@
-# homebrew-platformer-studio
+<div align="center">
+
+# 🎮 Homebrew Platformer Studio
+
+**Créez des jeux de plateforme 3D pour Nintendo 3DS, Wii et Wii U — dans votre navigateur, avec un vrai moteur C derrière.**
+
+Éditeur de niveaux WebGL · écran titre & menu de niveaux · sons personnalisés · icônes et bannières homebrew · aperçu instantané
+
+![Licence MIT](https://img.shields.io/badge/licence-MIT-green)
+![Plateformes](https://img.shields.io/badge/cibles-3DS%20%7C%20Wii%20%7C%20Wii%20U-red)
+![Moteur](https://img.shields.io/badge/moteur-C%20%2B%20WebAssembly-blue)
+![Dépendances](https://img.shields.io/badge/éditeur-sans%20dépendances-brightgreen)
+![Statut](https://img.shields.io/badge/consoles-non%20test%C3%A9%20sur%20mat%C3%A9riel-orange)
+
+<img src="docs/title.png" width="31%"> <img src="docs/menu.png" width="31%"> <img src="docs/gameplay2.png" width="31%">
+
+</div>
+
+> ## ⚠️ État du projet : pas encore testé sur console
+>
+> Le moteur, l'éditeur et l'aperçu web **fonctionnent et ont été vérifiés** (voir [Ce qui a été vérifié](#-ce-qui-a-été-vérifié)).
+> En revanche, **la compilation et l'exécution sur 3DS, Wii et Wii U n'ont jamais été testées** : aucun devkitPro, aucune console ni émulateur n'était disponible pendant le développement.
+> Attendez-vous à quelques corrections au premier essai (Citra, Dolphin, Cemu ou matériel réel). Les rapports de bugs et les pull requests sont les bienvenus — voir [Contribuer](#-contribuer).
+
+---
+
+## ✨ Fonctionnalités
+
+| | |
+|---|---|
+| 🧱 **Éditeur de niveaux 3D** | Plateformes, plateformes mobiles, ressorts, dangers, pièces, ennemis, départ, arrivée, checkpoints. Annuler / rétablir. |
+| 🗂️ **Plusieurs niveaux** | Jusqu'à 16 niveaux par jeu, créés d'un clic sur une tuile, réordonnables. |
+| 🎬 **Écran titre + menu** | Logo (n'importe quelle image) + « APPUYEZ SUR START », puis sélection des niveaux avec progression. |
+| 🔊 **Sons personnalisés** | Importez MP3 / WAV / OGG pour la musique du titre, de chaque niveau, et pour chaque effet. Sinon : sons synthétisés intégrés. |
+| 🎥 **Caméra soignée** | Lissée, collision avec les murs, recentrage automatique, zoom, champ de vision réglable. |
+| 🤖 **Personnage importable** | Modèle `.obj` + `.mtl` (jusqu'à 1500 triangles), couleurs du matériau. |
+| 🖼️ **Icônes & bannières** | Toutes les tailles générées : 3DS 48×48, Wii 128×48, Wii U 128×128, écrans de démarrage 1280×720 et 854×480. |
+| ▶️ **Test instantané** | Le *même* moteur C compilé en WebAssembly tourne dans l'éditeur : ce que vous testez est ce que la console exécutera. |
+| 📦 **Export `.html`** | Un fichier unique jouable partout, clavier, manette ou écran tactile. |
+| 🪟 **Windows** | Lanceur `PlatformStudio.bat`, aucune installation hormis Python 3. |
+
+<div align="center">
+<img src="docs/editor.png" width="90%">
+<br><em>L'éditeur : tuiles de niveaux en haut, réglages du jeu (titre, logo, sons) à droite.</em>
+</div>
+
+---
+
+## 🚀 Démarrage rapide
+
+**Windows** : installez [Python 3](https://www.python.org/downloads/) (cochez « Add python.exe to PATH »), puis double-cliquez sur `PlatformStudio.bat`.
+**Linux / macOS** :
+
+```bash
+git clone https://github.com/Gmo657/homebrew-platformer-studio
+cd homebrew-platformer-studio
+python3 studio.py        # ouvre l'éditeur sur http://127.0.0.1:8765
+```
+
+Rien d'autre n'est nécessaire pour créer et tester des niveaux. Un projet de démonstration (`projects/demo`, 2 niveaux) est fourni.
+
+### Workflow
+
+1. **Construire** un niveau (boutons `+ Plateforme`, `+ Pièce`, `+ Ennemi`, `Départ`, `Arrivée`…).
+2. **Ajouter des niveaux** avec la tuile `+`, régler le **titre**, le **logo** et les **sons** dans le panneau de droite.
+3. **▶ Ce niveau** teste le niveau ouvert · **▶ Tout le jeu** joue titre → menu → niveaux.
+4. **Exporter jeu (.html)** pour partager un jeu jouable dans un navigateur.
+5. **Compiler 3DS / Wii / Wii U** (nécessite [devkitPro](https://devkitpro.org/wiki/Getting_Started) : `3ds-dev`, `wii-dev`, `wiiu-dev`) :
+   - 3DS → `projects/<nom>/dist/<nom>.3dsx` (+ version « secours » `-secours.3dsx`)
+   - Wii → `dist/wii/apps/<nom>/` (`boot.dol`, `meta.xml`, `icon.png`) à copier sur la carte SD
+   - Wii U → `<nom>.wuhb` (Aroma) et `<nom>.rpx`
+
+---
+
+## 🔍 Extraits
+
+### Un niveau en JSON (ce que l'éditeur enregistre)
+
+```json
+{
+  "name": "Demo Plateformes",
+  "sky": "#7ec8f0",
+  "objects": [
+    { "type": "start", "pos": [0, 0, 0] },
+    { "type": "box",   "pos": [0, -0.5, 0],  "size": [8, 1, 8], "color": "#5DB04A" },
+    { "type": "box",   "pos": [0, -0.5, -8], "size": [3, 1, 3], "color": "#D9A44A" }
+  ]
+}
+```
+
+### Le jeu exporté en texte (lu par le moteur WebAssembly)
+
+```text
+title Demo Plateformes
+subtitle Un jeu cree avec Homebrew Platformer Studio
+@level
+name Demo Plateformes
+sky 7EC8F0
+camera 8.2 24 60 1
+start 0 0 0
+box 0 -0.5 0 8 1 8 5DB04A
+box 0 -0.5 -8 3 1 3 D9A44A
+```
+
+Pour les consoles, `tools/export.py` génère à la place du C pur (`runtime/generated/scene_data.c`) : niveaux, logo et sons deviennent des tableaux `static const`, sans analyse de texte à l'exécution.
+
+### Une API graphique minuscule, un backend par console
+
+Le jeu ne parle qu'à ces fonctions ([`runtime/include/ps.h`](runtime/include/ps.h)) :
+
+```c
+void gfx_init(const SceneData *sc);   /* initialise le GPU */
+void gfx_level(const SceneData *sc);  /* (re)prépare le niveau statique */
+void gfx_begin(uint32_t sky, Vec3 eye, Vec3 target, float fovYDeg);
+void gfx_draw_static(void);           /* toutes les plateformes fixes, 1 appel GPU */
+void gfx_draw_box(Vec3 center, Vec3 size, uint32_t color);
+void gfx_draw_mesh(const Mesh *m, Vec3 pos, float yaw);
+void gfx_rect(int x, int y, int w, int h, uint32_t color);   /* HUD / menus */
+void gfx_end(void);
+```
+
+| Backend | Fichier | Technique |
+|---|---|---|
+| 3DS | `platform/n3ds/gfx_c3d.c` | citro3d (GPU PICA200), shader picasso, **tout le niveau fixe dans un seul tampon de sommets** |
+| Wii | `platform/wii/gfx_gx.c` | libogc / GX, **display list** rejouée par le GPU sans passer par le CPU |
+| Wii U | `platform/wiiu/main_wiiu.c` | rendu logiciel + OSScreen (prototype ; GX2 à venir) |
+| PC / Web | `src/gfx_soft.c` | rasteriseur logiciel, utilisé par l'aperçu et les tests |
+
+### Un moteur audio sans fichier, qui accepte vos fichiers
+
+Les effets sont décrits par quelques voix synthétisées (carré / triangle / bruit) ; un clip importé les remplace :
+
+```c
+[SFX_COIN] = { { { 0,    0.07f,  988,  988, 0.20f, 0 },     /* si */
+                 { 0.07f, 0.22f, 1319, 1319, 0.20f, 0 } }, 2 },   /* mi aigu */
+```
+
+```c
+#define CLIP_TITLE  0     /* musique du titre / menu */
+#define CLIP_SFX0   1     /* 1..8 : effets (SFX_* + 1) */
+#define CLIP_LEVEL0 9     /* 9+i : musique du niveau i */
+void audio_set_clip(int slot, const int16_t *data, int n, int rate);
+```
+
+### Un écran titre dessiné avec de simples rectangles
+
+Police 5×7 intégrée et logo transformé en bandes de pixels : aucune texture, donc le même code sur toutes les plateformes.
+
+```c
+void app_update(App *a, const Input *in, float dt);   /* titre → menu → jeu */
+void app_render(App *a);
+```
+
+---
+
+## 🎮 Commandes
+
+| | Clavier / souris | Manette (navigateur) | 3DS | Wii | Wii U |
+|---|---|---|---|---|---|
+| Bouger | ZQSD / WASD / ↑↓ | stick gauche | cercle | stick Nunchuk / Classic / GC | stick gauche |
+| Caméra | Q/E, ←→, souris | stick droit | L/R, stick C | croix ←→ (Nunchuk), stick droit | stick droit |
+| Zoom | molette, PageUp/Down | | croix ↑↓ | R/L (GC), +/- | ZR/ZL |
+| Saut (2× = double saut) | Espace | A | A | A ou Z | A |
+| START / valider | Entrée | Start | START | 2 / START (GC) | + |
+| Retour | Échap | B | B | B | B |
+| Recommencer | R | Retour | SELECT | 1 / Y | − |
+
+Sur téléphone ou tablette (aperçu et export `.html`) : moitié gauche = stick virtuel, bas droite = saut, haut droite = caméra, coin haut-gauche = retour ; toucher une tuile la lance.
+
+---
+
+## 🧠 Architecture
+
+```text
+ ┌─────────────── Éditeur (navigateur) ───────────────┐
+ │  editor/*.js  WebGL       ps.wasm  (moteur C)       │
+ └───────────────┬─────────────────────▲───────────────┘
+                 │ scene.json, game.json│ aperçu identique à la console
+        ┌────────▼────────┐             │
+        │    studio.py    │  serveur local Python (stdlib uniquement)
+        └────────┬────────┘
+                 │ tools/export.py
+     ┌───────────▼───────────┐
+     │  runtime/generated/   │  scene_data.c  (niveaux, logo, sons)
+     └───────────┬───────────┘
+                 │ make
+   ┌─────────────┼───────────────┬──────────────┐
+   ▼             ▼               ▼              ▼
+ 3DS .3dsx    Wii boot.dol    Wii U .wuhb    Web / PC
+ (citro3d)    (libogc, GX)    (WUT)          (rasteriseur)
+```
+
+- `runtime/src/` : moteur commun — physique, ennemis, pièces, caméra, audio, écrans titre/menu.
+- `runtime/platform/{n3ds,wii,wiiu,host,web}` : un point d'entrée et un backend graphique/audio par plateforme.
+- `editor/` : éditeur WebGL sans bibliothèque, lecteur `play.js`.
+- `tools/` : exporteur de niveaux, script de compilation WebAssembly (clang).
+- `examples/` : un robot `.obj` + `.mtl` pour tester l'import de personnage.
+
+---
+
+## ✅ Ce qui a été vérifié
+
+- Éditeur : objets, plusieurs niveaux, import de personnage, logo, sons, annuler/rétablir, génération des 6 tailles d'icônes, export `.html`.
+- Parcours complet dans un navigateur : titre → menu → niveau → retour au menu, au clavier, au clic et au toucher.
+- Mécaniques testées automatiquement : ressort, plateforme mobile, danger, double saut, collision et recentrage de la caméra, lecture des sons personnalisés.
+- Rendu **identique octet pour octet** entre la version PC, WebAssembly et les données compilées pour console.
+- Code C compilé avec gcc et clang, sans erreur ni comportement indéfini détecté (sanitizers).
+
+## 🚧 Ce qui n'a PAS été testé
+
+- Compilation et exécution **3DS, Wii, Wii U** (code écrit d'après la documentation des bibliothèques, jamais compilé).
+- `PlatformStudio.bat` et la compilation devkitPro sous Windows.
+- Outils d'icônes : `smdhtool`, `wuhbtool`, `bannertool`.
+- Le son sur console (3DS : nécessite `sdmc:/3ds/dspfirm.cdc` sur matériel réel ; Wii : ASND).
+
+## ⚠️ Limites connues
+
+- **Wii U** : rendu logiciel lent (OSScreen), **pas de son** ; un backend GX2 est à écrire.
+- **3DS** : si l'écran reste sans couleur, utilisez la version **« secours »** (`make -f Makefile.3ds SOFT=1`), qui dessine avec le CPU ; l'écran du bas affiche une erreur si le GPU ne démarre pas.
+- Pas de textures (couleurs unies), personnages limités à 1500 triangles.
+- Wii : pas de bannière de chaîne (WAD).
+- Les accents sont retirés des noms (la police intégrée est en majuscules sans accents).
+- Sons : 60 s max pour une musique (16 kHz mono), 3 s pour un effet, environ 4,8 Mo au total.
+
+## 🗺️ Feuille de route
+
+- [ ] Valider les trois consoles sur émulateur puis sur matériel
+- [ ] Backend **GX2** pour la Wii U + audio
+- [ ] Menu tactile sur l'écran du bas de la 3DS / GamePad Wii U
+- [ ] Textures
+- [ ] Lecteur Windows natif
+- [ ] Découpage du niveau par zones (culling)
+- [ ] Rotation des objets, scripts d'objets
+
+---
+
+## 🤝 Contribuer
+
+Le plus utile en ce moment : **essayer sur console ou émulateur et ouvrir une issue** avec le message d'erreur exact (sortie de `make`, écran du bas de la 3DS, journal de l'émulateur). Les pull requests de correction de compilation sont particulièrement bienvenues.
+
+## ⚖️ Légal
+
+Projet indépendant et non officiel, **non affilié à Nintendo**. « Nintendo », « 3DS », « Wii » et « Wii U » sont des marques de leurs propriétaires. L'outil ne contient aucun code ni asset Nintendo ; les bibliothèques de console (libctru, citro3d, libogc, WUT) sont fournies séparément par devkitPro.
+
+Licence [MIT](LICENSE).
