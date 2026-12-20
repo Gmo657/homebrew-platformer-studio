@@ -1,0 +1,8 @@
+{
+ "title": "Demo Plateformes",
+ "subtitle": "Un jeu cree avec Homebrew Platformer Studio",
+ "levels": [
+  "scene.json",
+  "level2.json"
+ ]
+}

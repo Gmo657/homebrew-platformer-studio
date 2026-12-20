@@ -1,0 +1,15 @@
+# Version PC de test (aucune dépendance) : make -f Makefile.host            -> ps_host      (données compilées)
+#                                          make -f Makefile.host text       -> ps_host_text (lit game.txt, comme le web)
+CC ?= gcc
+CFLAGS = -O2 -Wall -Wextra -std=gnu11 -Iinclude
+COMMON = src/render.c src/gfx_soft.c src/scene_load.c src/audio.c src/game.c src/app.c platform/host/main_host.c platform/host/audio_none.c
+
+ps_host: $(COMMON) generated/scene_data.c include/ps.h
+	$(CC) $(CFLAGS) $(COMMON) generated/scene_data.c -o $@ -lm
+
+text: ps_host_text
+ps_host_text: $(COMMON) src/game_load.c include/ps.h
+	$(CC) $(CFLAGS) -DPS_TEXT $(COMMON) src/game_load.c -o $@ -lm
+
+clean:
+	rm -f ps_host ps_host_text

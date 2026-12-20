@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.o
+*.elf
+*.ppm
+runtime/build/
+runtime/ps_host
+runtime/ps_host_text
+runtime/generated/
+projects/*/dist/
+.DS_Store

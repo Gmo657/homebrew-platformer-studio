@@ -1,0 +1,357 @@
+#!/usr/bin/env python3
+"""Convertit projects/<nom>/scene.json en :
+   - runtime/generated/scene_data.c  (données compilées dans les jeux 3DS / Wii / Wii U)
+   - projects/<nom>/level.txt        (format lu à l'exécution : aperçu web, export HTML)
+Le personnage importé (character.obj + character.mtl optionnel) est converti en triangles colorés."""
+import array, json, os, re, sys, unicodedata
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MAX_TRIS = 1500
+MAX_LEVELS = 16
+CLIP_SLOTS = 25
+MAX_CLIP_SAMPLES = 1000000       # ~60 s à 16 kHz
+MAX_TOTAL_SAMPLES = 2400000      # ~4,8 Mo de sons au total
+LOGO_MAX_RUNS = 1400
+CLIP_LEVEL0 = 9
+LIMITS = {"coin": 256, "enemy": 64, "mover": 64, "spring": 64, "hazard": 128, "box": 2048, "checkpoint": 64}
+
+
+def color(s, default=0x909090):
+    try:
+        return int(str(s).lstrip("#"), 16) & 0xFFFFFF
+    except Exception:
+        return default
+
+
+def f(x):
+    return "%.4ff" % float(x)
+
+
+def v(a, d=(0, 0, 0)):
+    a = list(a) if a else list(d)
+    a += [0] * (3 - len(a))
+    return "{%s,%s,%s}" % (f(a[0]), f(a[1]), f(a[2]))
+
+
+# ------------------------------------------------------------------ OBJ -> triangles
+def parse_mtl(text):
+    mats, cur = {}, None
+    for line in (text or "").splitlines():
+        t = line.split()
+        if not t:
+            continue
+        if t[0] == "newmtl" and len(t) > 1:
+            cur = " ".join(t[1:])
+        elif t[0] == "Kd" and cur and len(t) >= 4:
+            try:
+                r, g, b = (max(0.0, min(1.0, float(x))) for x in t[1:4])
+                mats[cur] = (int(r * 255) << 16) | (int(g * 255) << 8) | int(b * 255)
+            except ValueError:
+                pass
+    return mats
+
+
+def obj_to_tris(obj_text, mtl_text="", facing="-z", height=1.6):
+    """Retourne (triangles, avertissement). Triangle = (9 flottants, couleur). Pieds en y=0, face avant vers -Z."""
+    mats = parse_mtl(mtl_text)
+    verts, vcols, faces, cur = [], [], [], None
+    for line in obj_text.splitlines():
+        t = line.split()
+        if not t:
+            continue
+        if t[0] == "v" and len(t) >= 4:
+            try:
+                verts.append(tuple(float(x) for x in t[1:4]))
+                vcols.append(tuple(float(x) for x in t[4:7]) if len(t) >= 7 else None)
+            except ValueError:
+                pass
+        elif t[0] == "usemtl" and len(t) > 1:
+            cur = " ".join(t[1:])
+        elif t[0] == "f" and len(t) >= 4:
+            idx = []
+            for tok in t[1:]:
+                try:
+                    i = int(tok.split("/")[0])
+                except ValueError:
+                    continue
+                idx.append(i - 1 if i > 0 else len(verts) + i)
+            if len(idx) >= 3 and all(0 <= i < len(verts) for i in idx):
+                faces.append((idx, cur))
+    if not faces:
+        return [], "Le fichier OBJ ne contient aucune face."
+    tris = []
+    for idx, mat in faces:
+        for k in range(1, len(idx) - 1):
+            tris.append(((idx[0], idx[k], idx[k + 1]), mat))
+    if len(tris) > MAX_TRIS:
+        return [], "Personnage trop détaillé : %d triangles (maximum %d pour rester fluide sur console). Simplifiez le modèle (Decimate dans Blender)." % (len(tris), MAX_TRIS)
+    used = sorted({i for (tri, _) in tris for i in tri})
+    xs, ys, zs = ([verts[i][a] for i in used] for a in range(3))
+    h = max(ys) - min(ys)
+    if h < 1e-6:
+        return [], "Le modèle est plat (hauteur nulle)."
+    s = height / h
+    cx, cz, y0 = (min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2, min(ys)
+    flip = -1.0 if str(facing).lower() in ("+z", "z+") else 1.0       # un modèle orienté vers +Z est tourné de 180°
+    out = []
+    for tri, mat in tris:
+        pts = []
+        for i in tri:
+            x, y, z = verts[i]
+            pts += [round((x - cx) * s * flip, 4), round((y - y0) * s, 4), round((z - cz) * s * flip, 4)]
+        if mat in mats:
+            col = mats[mat]
+        else:
+            cs = [vcols[i] for i in tri if vcols[i]]
+            if cs:
+                r, g, b = (sum(c[a] for c in cs) / len(cs) for a in range(3))
+                col = (int(max(0, min(1, r)) * 255) << 16) | (int(max(0, min(1, g)) * 255) << 8) | int(max(0, min(1, b)) * 255)
+            else:
+                col = 0xB0B0B0
+        out.append((pts, col))
+    return out, None
+
+
+def load_character(project_dir, sc):
+    p = os.path.join(project_dir, "character.obj")
+    if not os.path.exists(p):
+        return [], None
+    with open(p, encoding="utf-8", errors="replace") as fh:
+        obj = fh.read()
+    mtl = ""
+    mp = os.path.join(project_dir, "character.mtl")
+    if os.path.exists(mp):
+        with open(mp, encoding="utf-8", errors="replace") as fh:
+            mtl = fh.read()
+    ch = sc.get("character", {}) or {}
+    return obj_to_tris(obj, mtl, ch.get("facing", "-z"), float(ch.get("height", 1.6)))
+
+
+# ------------------------------------------------------------------ niveau
+def cam_settings(sc):
+    c = sc.get("camera", {}) or {}
+    return (float(c.get("dist", 8.2)), float(c.get("pitch", 24)), float(c.get("fov", 60)), 1 if c.get("auto", True) else 0)
+
+
+def level_text(sc, tris=None):
+    """Format texte lu par le moteur à l'exécution (aperçu web, export HTML, lecteurs natifs)."""
+    n = lambda a: " ".join("%g" % float(x) for x in (list(a or []) + [0, 0, 0])[:3])
+    out = ["name " + fold(sc.get("name", "niveau")), "sky %06X" % color(sc.get("sky"), 0x7EC8F0)]
+    d, p, fv, au = cam_settings(sc)
+    out.append("camera %g %g %g %d" % (d, p, fv, au))
+    for o in sc.get("objects", []):
+        t, pos = o.get("type"), o.get("pos", [0, 0, 0])
+        if t == "box":
+            out.append("box %s %s %06X" % (n(pos), n(o.get("size", [2, 1, 2])), color(o.get("color"))))
+        elif t == "hazard":
+            out.append("hazard %s %s %06X" % (n(pos), n(o.get("size", [2, 0.5, 2])), color(o.get("color"), 0xD02020)))
+        elif t == "mover":
+            out.append("mover %s %s %06X %s %g" % (n(pos), n(o.get("size", [3, 1, 3])), color(o.get("color"), 0x8A8AD0),
+                                                 n(o.get("range", [4, 0, 0])), float(o.get("speed", 1.0))))
+        elif t == "enemy":
+            out.append("enemy %s %s" % (n(pos), n(o.get("range", [2, 0, 0]))))
+        elif t in ("coin", "start", "goal", "checkpoint", "spring"):
+            out.append("%s %s" % (t, n(pos)))
+    for pts, col in tris or []:
+        out.append("tri %s %06X" % (" ".join("%g" % x for x in pts), col))
+    return "\n".join(out) + "\n"
+
+
+def gen_level(L, sc, pdir, P):
+    """Ajoute à L le code C du niveau (symboles préfixés par P) ; retourne (avertissements, triangles du personnage)."""
+    objs = sc.get("objects", [])
+    warnings = []
+    by = lambda t: [o for o in objs if o.get("type") == t]
+    boxes, coins, enemies, starts, goals = by("box"), by("coin"), by("enemy"), by("start"), by("goal")
+    cps, movers, springs, hazards = by("checkpoint"), by("mover"), by("spring"), by("hazard")
+
+    if not starts:
+        warnings.append("Aucun point de départ : utilisation de (0, 2, 0).")
+    if not goals:
+        warnings.append("Aucune arrivée : le niveau ne pourra pas être terminé.")
+    if not boxes and not movers:
+        warnings.append("Aucune plateforme dans le niveau.")
+    for t, lst in (("coin", coins), ("enemy", enemies), ("mover", movers), ("spring", springs), ("hazard", hazards), ("box", boxes), ("checkpoint", cps)):
+        if len(lst) > LIMITS[t]:
+            warnings.append("Limite dépassée pour « %s » (%d max) : l'excédent est ignoré." % (t, LIMITS[t]))
+    tris, werr = load_character(pdir, sc)
+    if werr:
+        warnings.append(werr)
+
+    start = starts[0]["pos"] if starts else [0, 2, 0]
+    def arr(ctype, name, items, fmt, empty):
+        L.append("static const %s %s%s[] = {" % (ctype, P, name))
+        for it in items:
+            L.append("  " + fmt(it) + ",")
+        if not items:
+            L.append("  " + empty + ",")
+        L.append("};")
+
+    arr("SceneBox", "boxes", boxes[:2048], lambda b: "{ %s, %s, 0x%06X }" % (v(b.get("pos")), v(b.get("size"), (2, 1, 2)), color(b.get("color"))), "{ {0,0,0}, {0,0,0}, 0 }")
+    arr("SceneBox", "hazards", hazards[:128], lambda b: "{ %s, %s, 0x%06X }" % (v(b.get("pos")), v(b.get("size"), (2, .5, 2)), color(b.get("color"), 0xD02020)), "{ {0,0,0}, {0,0,0}, 0 }")
+    arr("SceneMover", "movers", movers[:64], lambda m: "{ %s, %s, %s, %s, 0x%06X }" % (v(m.get("pos")), v(m.get("size"), (3, 1, 3)), v(m.get("range"), (4, 0, 0)), f(m.get("speed", 1.0)), color(m.get("color"), 0x8A8AD0)), "{ {0,0,0}, {0,0,0}, {0,0,0}, 0, 0 }")
+    arr("ScenePoint", "coins", coins[:256], lambda c: "{ %s }" % v(c.get("pos")), "{ {0,0,0} }")
+    arr("ScenePoint", "springs", springs[:64], lambda c: "{ %s }" % v(c.get("pos")), "{ {0,0,0} }")
+    arr("ScenePoint", "checkpoints", cps[:64], lambda c: "{ %s }" % v(c.get("pos")), "{ {0,0,0} }")
+    arr("SceneEnemy", "enemies", enemies[:64], lambda e: "{ %s, %s }" % (v(e.get("pos")), v(e.get("range"), (2, 0, 0))), "{ {0,0,0}, {0,0,0} }")
+    if tris:
+        L.append("static const MeshTri %stris[] = {" % P)
+        for pts, col in tris:
+            L.append("  { { %s }, 0x%06X }," % (",".join("%.4ff" % x for x in pts), col))
+        L.append("};")
+        L.append("static const Mesh %scharacter = { %stris, %d };" % (P, P, len(tris)))
+    d, p, fv, au = cam_settings(sc)
+    L.append("static const SceneData %sscene = {" % P)
+    L.append('  .name = "%s", .sky = 0x%06X,' % (str(sc.get("name", "niveau")).replace('"', "'").replace("\\", "/"), color(sc.get("sky"), 0x7EC8F0)))
+    L.append("  .start = %s," % v(start))
+    L.append("  .hasGoal = %s, .goal = %s," % ("true" if goals else "false", v(goals[0]["pos"] if goals else [0, 0, 0])))
+    L.append("  .boxes = " + P + "boxes, .nboxes = %d," % len(boxes[:2048]))
+    L.append("  .coins = " + P + "coins, .ncoins = %d," % len(coins[:256]))
+    L.append("  .enemies = " + P + "enemies, .nenemies = %d," % len(enemies[:64]))
+    L.append("  .checkpoints = " + P + "checkpoints, .ncheckpoints = %d," % len(cps[:64]))
+    L.append("  .movers = " + P + "movers, .nmovers = %d," % len(movers[:64]))
+    L.append("  .springs = " + P + "springs, .nsprings = %d," % len(springs[:64]))
+    L.append("  .hazards = " + P + "hazards, .nhazards = %d," % len(hazards[:128]))
+    L.append("  .character = %s," % ("&" + P + "character" if tris else "0"))
+    L.append("  .camDist = %s, .camPitch = %s, .camFov = %s, .camAuto = %s," % (f(d), f(p), f(fv), "true" if au else "false"))
+    L.append("};")
+    return warnings, tris
+
+
+
+def fold(t, n=60):
+    """Texte ASCII majuscule sûr pour la police intégrée (accents retirés)."""
+    t = unicodedata.normalize("NFKD", str(t or "")).encode("ascii", "ignore").decode()
+    return " ".join(t.replace("\n", " ").replace('"', "'").replace("\\", "/").split())[:n]
+
+
+def load_game(pdir):
+    """game.json (titre, logo, niveaux, sons) ; valeurs par défaut si absent."""
+    g = {}
+    gp = os.path.join(pdir, "game.json")
+    if os.path.exists(gp):
+        with open(gp, encoding="utf-8") as fh:
+            g = json.load(fh)
+    levels = [x for x in g.get("levels", []) if re.fullmatch(r"[A-Za-z0-9_-]+\.json", str(x))] or ["scene.json"]
+    return {"title": g.get("title", ""), "subtitle": g.get("subtitle", ""), "levels": levels[:MAX_LEVELS],
+            "logo": g.get("logo") or None, "audio": g.get("audio") or {}}
+
+
+def read_clips(pdir, game, warnings):
+    """Sons personnalisés : audio/<slot>.pcm (int16 LE mono) + fréquence dans game.json. Retourne {slot: (rate, samples)}."""
+    clips, total = {}, 0
+    for key, meta in sorted(game["audio"].items(), key=lambda kv: int(kv[0]) if str(kv[0]).isdigit() else 99):
+        if not str(key).isdigit() or int(key) >= CLIP_SLOTS:
+            continue
+        path = os.path.join(pdir, "audio", "%d.pcm" % int(key))
+        if not os.path.exists(path):
+            continue
+        with open(path, "rb") as fh:
+            raw = fh.read()
+        arr = array.array("h")
+        arr.frombytes(raw[: len(raw) // 2 * 2])
+        if sys.byteorder == "big":
+            arr.byteswap()
+        if len(arr) > MAX_CLIP_SAMPLES:
+            arr = arr[:MAX_CLIP_SAMPLES]
+            warnings.append("Son %s trop long : coupé." % key)
+        if total + len(arr) > MAX_TOTAL_SAMPLES:
+            warnings.append("Sons : limite de mémoire atteinte, le son %s est ignoré." % key)
+            continue
+        total += len(arr)
+        clips[int(key)] = (int(meta.get("rate", 32000)), arr)
+    return clips
+
+
+def game_text(game, level_texts):
+    out = ["title " + fold(game["title"] or "JEU", 40), "subtitle " + fold(game["subtitle"], 80)]
+    lg = game["logo"]
+    if lg and lg.get("runs"):
+        out.append("logo %d %d" % (int(lg["w"]), int(lg["h"])))
+        for x, y, w, c in lg["runs"][:LOGO_MAX_RUNS]:
+            out.append("run %d %d %d %06X" % (int(x), int(y), int(w), color(c)))
+    for t in level_texts:
+        out.append("@level")
+        out.append(t.rstrip("\n"))
+    return "\n".join(out) + "\n"
+
+
+def build_game_text(pdir):
+    """game.txt en mémoire (pour l'aperçu web et l'export HTML), sans écrire de fichier."""
+    game = load_game(pdir)
+    texts, first = [], {}
+    for i, fn in enumerate(game["levels"]):
+        with open(os.path.join(pdir, fn), encoding="utf-8") as fh:
+            sc = json.load(fh)
+        if i == 0:
+            first = dict(sc.get("meta") or {}, name=sc.get("name"))
+        sc["name"] = fold(sc.get("name") or ("Niveau %d" % (i + 1)), 28) or ("Niveau %d" % (i + 1))
+        tris, _ = load_character(pdir, sc)
+        texts.append(level_text(sc, tris))
+    if not game["title"]:
+        game["title"] = first.get("title") or first.get("name") or "Mon jeu"
+    return game_text(game, texts)
+
+
+def export(scene_path, out_path):
+    """Exporte tout le jeu du dossier de scene_path : scene_data.c (consoles), game.txt (web), level.txt (niveau 1)."""
+    pdir = os.path.dirname(scene_path)
+    game = load_game(pdir)
+    warnings = []
+    L = ['#include "ps.h"', "/* Fichier généré par tools/export.py - ne pas modifier */", ""]
+    texts, names = [], []
+    first_meta = {}
+    for i, fn in enumerate(game["levels"]):
+        with open(os.path.join(pdir, fn), encoding="utf-8") as fh:
+            sc = json.load(fh)
+        if i == 0:
+            first_meta = dict(sc.get("meta") or {}, name=sc.get("name"))
+        sc["name"] = fold(sc.get("name") or ("Niveau %d" % (i + 1)), 28) or ("Niveau %d" % (i + 1))
+        w, tris = gen_level(L, sc, pdir, "L%d_" % i)
+        warnings += ["Niveau %d : %s" % (i + 1, x) for x in w]
+        texts.append(level_text(sc, tris))
+    if not game["title"]:
+        game["title"] = first_meta.get("title") or first_meta.get("name") or "Mon jeu"
+    L.append("static const SceneData *const g_levels[] = {")
+    for i in range(len(game["levels"])):
+        L.append("  &L%d_scene," % i)
+    L.append("};")
+    lg = game["logo"] if game["logo"] and game["logo"].get("runs") else None
+    if lg:
+        L.append("static const LogoRun logo_runs[] = {")
+        for x, y, w, c in lg["runs"][:LOGO_MAX_RUNS]:
+            L.append("  { %d, %d, %d, 0x%06X }," % (int(x), int(y), int(w), color(c)))
+        L.append("};")
+    L.append('static const GameMeta meta = { "%s", "%s", %d, %d, %s, %d };' % (
+        fold(game["title"] or "JEU", 40), fold(game["subtitle"], 80), int(lg["w"]) if lg else 0, int(lg["h"]) if lg else 0,
+        "logo_runs" if lg else "0", len(lg["runs"][:LOGO_MAX_RUNS]) if lg else 0))
+    clips = read_clips(pdir, game, warnings)
+    for slot, (rate, arr) in clips.items():
+        L.append("static const int16_t clip_%d[] = {" % slot)
+        for k in range(0, len(arr), 24):
+            L.append(" " + ",".join(str(x) for x in arr[k:k + 24]) + ",")
+        L.append("};")
+    L.append("int level_count(void) { return %d; }" % len(game["levels"]))
+    L.append("const SceneData *level_open(int i) { return (i >= 0 && i < %d) ? g_levels[i] : 0; }" % len(game["levels"]))
+    L.append("const GameMeta *game_meta(void) { return &meta; }")
+    L.append("void game_audio_setup(void) {")
+    for slot, (rate, arr) in clips.items():
+        L.append("  audio_set_clip(%d, clip_%d, %d, %d);" % (slot, slot, len(arr), rate))
+    L.append("}")
+    with open(os.path.join(pdir, "level.txt"), "w", encoding="utf-8") as fh:
+        fh.write(texts[0])
+    with open(os.path.join(pdir, "game.txt"), "w", encoding="utf-8") as fh:
+        fh.write(game_text(game, texts))
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(L) + "\n")
+    return warnings
+
+
+if __name__ == "__main__":
+    proj = sys.argv[1] if len(sys.argv) > 1 else "demo"
+    scene = os.path.join(ROOT, "projects", proj, "scene.json")
+    out = os.path.join(ROOT, "runtime", "generated", "scene_data.c")
+    for w in export(scene, out):
+        print("Avertissement :", w)
+    print("Export OK ->", out)

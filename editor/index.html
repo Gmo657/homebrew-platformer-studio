@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Homebrew Platformer Studio</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <b>Homebrew Platformer Studio</b>
+  <label>Projet <input id="project" value="demo" size="10"></label>
+  <button id="load">Ouvrir</button>
+  <button id="save">Enregistrer (Ctrl+S)</button>
+  <span class="sep"></span>
+  <button data-add="box">+ Plateforme</button>
+  <button data-add="coin">+ Pièce</button>
+  <button data-add="enemy">+ Ennemi</button>
+  <button data-add="start">Départ</button>
+  <button data-add="goal">Arrivée</button>
+  <button data-add="checkpoint">Checkpoint</button>
+  <button data-add="mover">+ Mobile</button>
+  <button data-add="spring">Ressort</button>
+  <button data-add="hazard">Danger</button>
+  <button id="undo" title="Ctrl+Z">↶</button><button id="redo" title="Ctrl+Y">↷</button>
+  <button id="dup">Dupliquer</button>
+  <button id="del">Supprimer</button>
+  <span class="sep"></span>
+  <button id="play" class="primary">▶ Ce niveau</button>
+  <button id="playgame" class="primary">▶ Tout le jeu</button>
+  <button id="exphtml">Exporter jeu (.html)</button>
+  <button id="b3ds">Compiler 3DS</button>
+  <button id="bwii">Compiler Wii</button>
+  <button id="b3dss" title="Rendu CPU, sans GPU : à essayer si la 3DS reste sans couleur">Compiler 3DS (secours)</button>
+  <button id="bwiiu">Compiler Wii U</button>
+  <span id="env"></span>
+</header>
+<div id="levels"><span class="lbl">Niveaux</span><span id="tiles"></span>
+  <span class="sep"></span><button id="lvLeft" title="Déplacer le niveau vers la gauche">◀</button><button id="lvRight" title="Déplacer vers la droite">▶</button><button id="lvDel" title="Supprimer ce niveau">Supprimer le niveau</button></div>
+<main>
+  <div id="wrap"><canvas id="view"></canvas><canvas id="ov"></canvas></div>
+  <aside>
+    <h3>Objet</h3>
+    <div id="inspector"><i>Cliquez sur un objet.</i></div>
+    <h3>Écran titre du jeu</h3>
+    <label>Titre <input id="gTitle" maxlength="40"></label>
+    <label>Sous-titre <input id="gSub" maxlength="80"></label>
+    <label>Logo (image) <input type="file" id="logoFile" accept="image/*" style="width:120px"></label>
+    <div class="row"><canvas id="prevLogo" width="192" height="96"></canvas></div>
+    <div class="row"><button id="logoClear">Retirer le logo</button><small id="logoStatus">Titre en texte</small></div>
+    <small class="help">Le logo est réduit (96×48 max) et dessiné en pixels : il s'affiche sur l'écran « APPUYEZ SUR START » de la console.</small>
+    <h3>Sons (MP3, WAV, OGG…)</h3>
+    <div id="sounds"></div>
+    <small class="help">Musiques : 60 s max (qualité réduite 16 kHz). Effets : 3 s max. Sans fichier, le jeu utilise ses sons intégrés. Le total des sons est limité pour tenir en mémoire sur console.</small>
+    <h3>Niveau</h3>
+    <label>Nom <input id="levelName"></label>
+    <label>Ciel <input id="sky" type="color"></label>
+    <h3>Caméra du jeu</h3>
+    <label>Distance <input type="number" id="camDist" step="0.5" min="3" max="22"></label>
+    <label>Inclinaison ° <input type="number" id="camPitch" step="1" min="4" max="77"></label>
+    <label>Champ de vision ° <input type="number" id="camFov" step="1" min="30" max="90"></label>
+    <label>Recentrage auto <input type="checkbox" id="camAuto"></label>
+    <h3>Personnage</h3>
+    <label>Modèle .obj (+ .mtl) <input type="file" id="charFile" accept=".obj,.mtl" multiple style="width:120px"></label>
+    <label>Face avant vers <select id="charFacing"><option value="-z">-Z (défaut)</option><option value="+z">+Z</option></select></label>
+    <label>Hauteur (m) <input type="number" id="charHeight" step="0.1" min="0.5" max="3"></label>
+    <div class="row"><button id="charClear">Retirer</button><small id="charStatus">Joueur en blocs</small></div>
+    <h3>Application (icônes)</h3>
+    <label>Titre <input id="mTitle"></label>
+    <label>Titre court <input id="mShort"></label>
+    <label>Auteur <input id="mAuthor"></label>
+    <label>Description <input id="mDesc"></label>
+    <label>Version <input id="mVersion" size="6"></label>
+    <label>Icône (carrée) <input type="file" id="iconFile" accept="image/*" style="width:120px"></label>
+    <label>Bannière (large) <input type="file" id="bannerFile" accept="image/*" style="width:120px"></label>
+    <div class="row"><canvas id="prevIcon" width="48" height="48"></canvas><canvas id="prevBanner" width="128" height="48"></canvas></div>
+    <small class="help">Sans image, une icône et une bannière sont générées automatiquement. Tailles produites : 3DS 48×48, Wii 128×48, Wii U 128×128 + écrans 1280×720 et 854×480.</small>
+    <p class="help">Clic : sélectionner · glisser un objet : déplacer · glisser le vide : orbite · clic droit / Maj+glisser : panoramique · molette : zoom · flèches / PgUp / PgDn : déplacer de 0,5 · Suppr : supprimer</p>
+  </aside>
+</main>
+<pre id="log">Prêt.</pre>
+<div id="pv" hidden><canvas id="game"></canvas><div id="hud"></div><small>ZQSD / WASD / flèches : bouger · Q/E ou ← → : caméra (ou souris) · molette : zoom · Espace : saut (2 fois = double saut) · R : recommencer · Entrée = START · M : muet · manette et écran tactile acceptés</small><button id="pvclose">Fermer (Échap)</button></div>
+<script src="play.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+# Nintendo 3DS (GPU citro3d) : make -f Makefile.3ds
+# Nécessite devkitPro : dkp-pacman -S 3ds-dev  (devkitARM, libctru, citro3d, picasso, bin2s, 3dsxtool)
+ifeq ($(strip $(DEVKITARM)),)
+$(error "DEVKITARM non défini : installez devkitPro (dkp-pacman -S 3ds-dev) et exportez DEVKITARM/DEVKITPRO")
+endif
+include $(DEVKITARM)/3ds_rules
+
+# SOFT=1 : version "secours" (rendu CPU, sans citro3d/shader), produit game3ds_soft.3dsx
+ifeq ($(SOFT),1)
+TARGET  := game3ds_soft
+BUILD   := build/3ds_soft
+else
+TARGET  := game3ds
+BUILD   := build/3ds
+endif
+CTRULIB := $(DEVKITPRO)/libctru
+
+ARCH    := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
+CFLAGS  := -g -Wall -O3 -mword-relocations -ffunction-sections -fomit-frame-pointer -std=gnu11 $(ARCH) \
+           -D__3DS__ -Iinclude -I$(CTRULIB)/include
+LDFLAGS := -specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(BUILD)/$(TARGET).map
+ifeq ($(SOFT),1)
+LIBS    := -L$(CTRULIB)/lib -lctru -lm
+else
+LIBS    := -L$(CTRULIB)/lib -lcitro3d -lctru -lm
+endif
+
+ifeq ($(SOFT),1)
+SRC := src/render.c src/gfx_soft.c src/scene_load.c src/audio.c src/game.c src/app.c platform/n3ds/main_3ds_soft.c platform/n3ds/audio_3ds.c generated/scene_data.c
+OBJ := $(patsubst %.c,$(BUILD)/%.o,$(SRC))
+else
+SRC := src/scene_load.c src/audio.c src/game.c src/app.c platform/n3ds/main_3ds.c platform/n3ds/gfx_c3d.c platform/n3ds/audio_3ds.c generated/scene_data.c
+OBJ := $(patsubst %.c,$(BUILD)/%.o,$(SRC)) $(BUILD)/vshader_shbin.o
+endif
+
+# Icône / titre du Homebrew Launcher (optionnels) : make APP_TITLE=... APP_DESC=... APP_AUTHOR=... ICON=icon48.png
+APP_TITLE  ?= PlatformStudio
+APP_DESC   ?= Jeu cree avec PlatformStudio
+APP_AUTHOR ?= PlatformStudio
+ICON       ?=
+BANNER     ?=
+SMDH_OPT   :=
+ifneq ($(wildcard $(ICON)),)
+ifneq ($(strip $(ICON)),)
+SMDH_OPT := --smdh=$(TARGET).smdh
+endif
+endif
+
+all: $(TARGET).3dsx
+
+$(BUILD)/%.o: %.c include/ps.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+# Shader PICA200 : picasso -> .shbin -> objet (symboles vshader_shbin, vshader_shbin_size)
+$(BUILD)/vshader.shbin: platform/n3ds/vshader.v.pica
+	@mkdir -p $(dir $@)
+	picasso -o $@ $<
+
+$(BUILD)/vshader_shbin.o: $(BUILD)/vshader.shbin
+	cd $(BUILD) && bin2s -a 4 vshader.shbin | $(AS) -o vshader_shbin.o
+
+$(BUILD)/$(TARGET).elf: $(OBJ)
+	$(CC) $(LDFLAGS) $(OBJ) $(LIBS) -o $@
+
+$(TARGET).smdh: $(ICON)
+	smdhtool --create "$(APP_TITLE)" "$(APP_DESC)" "$(APP_AUTHOR)" $(ICON) $@
+
+$(TARGET).3dsx: $(BUILD)/$(TARGET).elf $(if $(SMDH_OPT),$(TARGET).smdh)
+	3dsxtool $< $@ $(SMDH_OPT)
+
+# Bannière (pour un futur CIA) : make banner BANNER=banner256x128.png AUDIO=silence.wav  (nécessite bannertool)
+banner:
+	bannertool makebanner -i $(BANNER) -a $(AUDIO) -o $(TARGET).bnr
+
+clean:
+	rm -rf build/3ds build/3ds_soft game3ds.3dsx game3ds_soft.3dsx $(TARGET).3dsx $(TARGET).smdh $(TARGET).bnr
+
+.PHONY: all clean banner

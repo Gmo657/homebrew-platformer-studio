@@ -1,0 +1,34 @@
+# Nintendo Wii (GPU GX) : make -f Makefile.wii   -> boot.dol
+# Nécessite devkitPro : dkp-pacman -S wii-dev  (devkitPPC, libogc, elf2dol)
+ifeq ($(strip $(DEVKITPPC)),)
+$(error "DEVKITPPC non défini : installez devkitPro (dkp-pacman -S wii-dev) et exportez DEVKITPRO/DEVKITPPC")
+endif
+include $(DEVKITPPC)/wii_rules
+
+TARGET  := boot
+BUILD   := build/wii
+
+MACHDEP := -DGEKKO -mrvl -mcpu=750 -meabi -mhard-float
+CFLAGS  := -g -O3 -Wall -ffunction-sections -fomit-frame-pointer -std=gnu11 $(MACHDEP) -Iinclude -I$(LIBOGC_INC)
+LDFLAGS := -g $(MACHDEP) -Wl,-Map,$(BUILD)/$(TARGET).map
+LIBS    := -L$(LIBOGC_LIB) -lasnd -lwiiuse -lbte -logc -lm
+
+SRC := src/game.c src/app.c src/audio.c src/scene_load.c platform/wii/audio_wii.c platform/wii/main_wii.c platform/wii/gfx_gx.c generated/scene_data.c
+OBJ := $(patsubst %.c,$(BUILD)/%.o,$(SRC))
+
+all: $(TARGET).dol
+
+$(BUILD)/%.o: %.c include/ps.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/$(TARGET).elf: $(OBJ)
+	$(CC) $(LDFLAGS) $(OBJ) $(LIBS) -o $@
+
+$(TARGET).dol: $(BUILD)/$(TARGET).elf
+	elf2dol $< $@
+
+clean:
+	rm -rf build/wii $(TARGET).dol
+
+.PHONY: all clean
