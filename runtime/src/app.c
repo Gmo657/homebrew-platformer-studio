@@ -164,8 +164,11 @@ void app_update(App *a, const Input *in, float dt) {
     int hx = edge(h, &a->ax), vy = edge(in->ly, &a->ay);
     bool ok = in->jumpPressed || in->start;
 
-    if (a->screen == 0) {
-        if (ok || in->click) { a->screen = 1; a->sel = 0; }
+    if (a->screen == 3) {                                   /* crédits : n'importe quelle validation revient au titre */
+        if (ok || in->back || in->click || in->reset) a->screen = 0;
+    } else if (a->screen == 0) {
+        if (in->reset || (in->click && in->py >= 205)) a->screen = 3;
+        else if (ok || in->click) { a->screen = 1; a->sel = 0; }
         else if (in->back) a->quit = true;
     } else if (a->screen == 1) {
         if (hx) a->sel += hx;
@@ -244,7 +247,30 @@ static void draw_title_screen(const App *a) {
     }
     if (m && m->subtitle && m->subtitle[0]) text_center(142, 1, m->subtitle, 0xFFFFFF, 0x203060);
     if (((int)(a->t * 2.0f)) % 2 == 0) text_center(168, 2, "APPUYEZ SUR START", 0xFFFFFF, 0x203060);
+    text_center(214, 1, "SELECT: CREDITS", 0xFFFFFF, 0x203060);
     text_center(228, 1, "HOMEBREW PLATFORMER STUDIO", 0xDDEEFF, 0xFFFFFFFF);
+}
+
+/* Écran « à propos » : qui a créé le jeu et avec quoi */
+static void draw_credits(const App *a) {
+    (void)a;
+    const GameMeta *m = game_meta();
+    gfx_rect(40, 14, 320, 208, 0x102040);
+    gfx_rect(40, 14, 320, 3, 0xFFE24A); gfx_rect(40, 219, 320, 3, 0xFFE24A);
+    gfx_rect(40, 14, 3, 208, 0xFFE24A); gfx_rect(357, 14, 3, 208, 0xFFE24A);
+    text_center(26, 2, "A PROPOS", 0xFFE24A, 0x402000);
+    if (m && m->title && m->title[0]) {
+        int sc = 2; while (sc > 1 && text_width(m->title, sc) > 300) sc--;
+        text_center(56, sc, m->title, 0xFFFFFF, 0x203060);
+    }
+    text_center(84, 1, "CE JEU A ETE CREE AVEC", 0xBBD0FF, 0xFFFFFFFF);
+    text_center(100, 2, "HOMEBREW", 0xFFFFFF, 0x203060);
+    text_center(120, 2, "PLATFORMER STUDIO", 0xFFFFFF, 0x203060);
+    text_center(146, 1, "EDITEUR 3D POUR 3DS, WII ET WII U", 0xBBD0FF, 0xFFFFFFFF);
+    text_center(162, 1, "CREE PAR GMO657", 0xFFE24A, 0xFFFFFFFF);
+    text_center(176, 1, "CODE ECRIT AVEC CLAUDE (ANTHROPIC)", 0xFFFFFF, 0xFFFFFFFF);
+    text_center(190, 1, "MOTEUR C - DEVKITPRO - CITRO3D", 0xFFFFFF, 0xFFFFFFFF);
+    text_center(204, 1, "LICENCE MIT - B: RETOUR", 0xBBD0FF, 0xFFFFFFFF);
 }
 
 static void draw_menu(const App *a) {
@@ -288,6 +314,7 @@ void app_render(App *a) {
     gfx_begin(sky, v3(0, 0, 0), v3(0, 0, -1), 60.0f);
     background(a, sky);
     if (a->screen == 0) { draw_title_screen(a); hero(a); }
+    else if (a->screen == 3) draw_credits(a);
     else draw_menu(a);
     gfx_end();
 }

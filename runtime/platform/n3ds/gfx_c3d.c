@@ -18,6 +18,11 @@ extern const u32 vshader_shbin_size;
      GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8) | \
      GX_TRANSFER_SCALING(GX_TRANSFER_SCALE_NO))
 
+/* IMPORTANT : le PICA200 ne normalise PAS les attributs GPU_UNSIGNED_BYTE : le shader reçoit 0..255 (pas 0..1).
+ * Toutes les teintes sont donc multipliées par CN = 1/255 pour que (octet x teinte) retombe dans 0..1.
+ * Sans cela, toutes les couleurs saturent au blanc. */
+#define CN (1.0f / 255.0f)
+
 typedef struct { float x, y, z; u8 r, g, b, a; } Vtx;   /* 16 octets */
 
 static C3D_RenderTarget *top;
@@ -108,7 +113,7 @@ void gfx_init(const SceneData *sc) {
     C3D_AttrInfo *ai = C3D_GetAttrInfo();
     AttrInfo_Init(ai);
     AttrInfo_AddLoader(ai, 0, GPU_FLOAT, 3);          /* v0 = position */
-    AttrInfo_AddLoader(ai, 1, GPU_UNSIGNED_BYTE, 4);  /* v1 = couleur (normalisée 0..1) */
+    AttrInfo_AddLoader(ai, 1, GPU_UNSIGNED_BYTE, 4);  /* v1 = couleur (0..255 non normalisé : voir CN) */
 
     C3D_TexEnv *env = C3D_GetTexEnv(0);
     C3D_TexEnvInit(env);
@@ -157,7 +162,7 @@ static void flush_rects(void) {
     C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
     C3D_SetBufInfo(&bufRect[meshFrame]);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uProj, &orthoM);
-    C3D_FVUnifSet(GPU_VERTEX_SHADER, uTint, 1.0f, 1.0f, 1.0f, 1.0f);
+    C3D_FVUnifSet(GPU_VERTEX_SHADER, uTint, CN, CN, CN, CN);
     C3D_DrawArrays(GPU_TRIANGLES, nRectDrawn * 6, n * 6);
     C3D_DepthTest(true, GPU_GREATER, GPU_WRITE_ALL);
     nRectDrawn = nRect;
@@ -187,7 +192,7 @@ void gfx_draw_static(void) {
     if (!nStatic) return;
     C3D_SetBufInfo(&bufStatic);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uProj, &vpM);
-    C3D_FVUnifSet(GPU_VERTEX_SHADER, uTint, 1.0f, 1.0f, 1.0f, 1.0f);
+    C3D_FVUnifSet(GPU_VERTEX_SHADER, uTint, CN, CN, CN, CN);
     C3D_DrawArrays(GPU_TRIANGLES, 0, nStatic);
 }
 
@@ -201,8 +206,8 @@ void gfx_draw_box(Vec3 c, Vec3 s, uint32_t color) {
     Mtx_Multiply(&mvp, &vpM, &m);
     C3D_SetBufInfo(&bufCube);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uProj, &mvp);
-    C3D_FVUnifSet(GPU_VERTEX_SHADER, uTint, ((color >> 16) & 255) / 255.0f, ((color >> 8) & 255) / 255.0f,
-                  (color & 255) / 255.0f, 1.0f);
+    C3D_FVUnifSet(GPU_VERTEX_SHADER, uTint, ((color >> 16) & 255) / 255.0f * CN, ((color >> 8) & 255) / 255.0f * CN,
+                  (color & 255) / 255.0f * CN, CN);
     C3D_DrawArrays(GPU_TRIANGLES, 0, 36);
 }
 
@@ -232,7 +237,7 @@ void gfx_draw_mesh(const Mesh *m, Vec3 pos, float yaw) {
     GSPGPU_FlushDataCache(vMesh[meshFrame], sizeof(Vtx) * n * 3);
     C3D_SetBufInfo(&bufMesh[meshFrame]);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uProj, &vpM);
-    C3D_FVUnifSet(GPU_VERTEX_SHADER, uTint, 1.0f, 1.0f, 1.0f, 1.0f);
+    C3D_FVUnifSet(GPU_VERTEX_SHADER, uTint, CN, CN, CN, CN);
     C3D_DrawArrays(GPU_TRIANGLES, 0, n * 3);
 }
 
