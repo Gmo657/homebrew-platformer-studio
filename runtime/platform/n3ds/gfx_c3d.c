@@ -28,6 +28,10 @@ static C3D_Mtx projM, viewM, vpM, orthoM;
 static C3D_BufInfo bufStatic, bufCube, bufQuad, bufMesh[2];
 static Vtx *vStatic, *vCube, *vQuad, *vMesh[2];   /* tampon de maillage double : le GPU lit l'image précédente */
 static int meshFrame;
+#define RECT_MAX 12000                  /* rectangles 2D par image (regroupés en un seul tampon) */
+static Vtx *vRect[2];
+static C3D_BufInfo bufRect[2];
+static int nRect, nRectDrawn, traceFrames;
 static Vec3 camEye;
 static int nStatic;
 static u32 clearColor;
@@ -133,10 +137,30 @@ void gfx_init(const SceneData *sc) {
         setup_buf(&bufMesh[i], vMesh[i]);
     }
 
+    for (int i = 0; i < 2; i++) {                     /* rectangles 2D (texte, logo, fond) : un seul appel de dessin */
+        vRect[i] = (Vtx *)linearAlloc(sizeof(Vtx) * RECT_MAX * 6);
+        if (!vRect[i]) { initErr = "memoire lineaire insuffisante (rectangles 2D)"; return; }
+        setup_buf(&bufRect[i], vRect[i]);
+    }
     ps_trace("gfx: tampons personnage ok");
     Mtx_OrthoTilt(&orthoM, 0.0f, GFX_W, GFX_H, 0.0f, 0.0f, 1.0f, true);   /* y vers le bas, pixels */
     gfx_level(sc);
     ps_trace("gfx: niveau ok");
+}
+
+/* Dessine d'un coup les rectangles 2D accumulés depuis le dernier envoi */
+static void flush_rects(void) {
+    int n = nRect - nRectDrawn;
+    if (initErr || n <= 0) return;
+    Vtx *first = vRect[meshFrame] + nRectDrawn * 6;
+    GSPGPU_FlushDataCache(first, sizeof(Vtx) * n * 6);
+    C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
+    C3D_SetBufInfo(&bufRect[meshFrame]);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uProj, &orthoM);
+    C3D_FVUnifSet(GPU_VERTEX_SHADER, uTint, 1.0f, 1.0f, 1.0f, 1.0f);
+    C3D_DrawArrays(GPU_TRIANGLES, nRectDrawn * 6, n * 6);
+    C3D_DepthTest(true, GPU_GREATER, GPU_WRITE_ALL);
+    nRectDrawn = nRect;
 }
 
 void gfx_begin(uint32_t sky, Vec3 eye, Vec3 target, float fovDeg) {
@@ -144,6 +168,8 @@ void gfx_begin(uint32_t sky, Vec3 eye, Vec3 target, float fovDeg) {
     clearColor = (sky << 8) | 0xFF;
     camEye = eye;
     meshFrame ^= 1;
+    nRect = nRectDrawn = 0;
+    if (traceFrames < 2) ps_trace("gfx_begin");
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
     C3D_RenderTargetClear(top, C3D_CLEAR_ALL, clearColor, 0);
     C3D_FrameDrawOn(top);
@@ -157,6 +183,7 @@ void gfx_begin(uint32_t sky, Vec3 eye, Vec3 target, float fovDeg) {
 
 void gfx_draw_static(void) {
     if (initErr) return;
+    flush_rects();
     if (!nStatic) return;
     C3D_SetBufInfo(&bufStatic);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uProj, &vpM);
@@ -166,6 +193,7 @@ void gfx_draw_static(void) {
 
 void gfx_draw_box(Vec3 c, Vec3 s, uint32_t color) {
     if (initErr) return;
+    flush_rects();
     C3D_Mtx m, mvp;
     Mtx_Identity(&m);
     Mtx_Translate(&m, c.x, c.y, c.z, true);
@@ -180,6 +208,7 @@ void gfx_draw_box(Vec3 c, Vec3 s, uint32_t color) {
 
 void gfx_draw_mesh(const Mesh *m, Vec3 pos, float yaw) {
     if (initErr) return;
+    flush_rects();
     int n = m->ntris < PS_MAX_TRIS ? m->ntris : PS_MAX_TRIS;
     if (!n) return;
     Vtx *o = vMesh[meshFrame];
@@ -208,28 +237,31 @@ void gfx_draw_mesh(const Mesh *m, Vec3 pos, float yaw) {
 }
 
 void gfx_rect(int x, int y, int w, int h, uint32_t color) {
-    if (initErr) return;
-    C3D_Mtx m, mvp;
-    Mtx_Identity(&m);
-    Mtx_Translate(&m, (float)x, (float)y, 0.5f, true);
-    Mtx_Scale(&m, (float)w, (float)h, 1.0f);
-    Mtx_Multiply(&mvp, &orthoM, &m);
-    C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
-    C3D_SetBufInfo(&bufQuad);
-    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uProj, &mvp);
-    C3D_FVUnifSet(GPU_VERTEX_SHADER, uTint, ((color >> 16) & 255) / 255.0f, ((color >> 8) & 255) / 255.0f,
-                  (color & 255) / 255.0f, 1.0f);
-    C3D_DrawArrays(GPU_TRIANGLES, 0, 6);
-    C3D_DepthTest(true, GPU_GREATER, GPU_WRITE_ALL);
+    if (initErr || nRect >= RECT_MAX || w <= 0 || h <= 0) return;
+    Vtx *o = vRect[meshFrame] + nRect * 6;
+    static const float q[6][2] = { {0,0}, {1,0}, {1,1}, {0,0}, {1,1}, {0,1} };
+    u8 r = (color >> 16) & 255, g = (color >> 8) & 255, b = color & 255;
+    for (int i = 0; i < 6; i++, o++) {
+        o->x = (float)x + q[i][0] * w; o->y = (float)y + q[i][1] * h; o->z = 0.5f;
+        o->r = r; o->g = g; o->b = b; o->a = 255;
+    }
+    nRect++;
 }
 
-void gfx_end(void) { if (!initErr) C3D_FrameEnd(0); }
+void gfx_end(void) {
+    if (initErr) return;
+    if (traceFrames < 2) ps_trace("gfx_end: rectangles");
+    flush_rects();
+    if (traceFrames < 2) ps_trace("gfx_end: FrameEnd");
+    C3D_FrameEnd(0);
+    if (traceFrames < 2) { ps_trace("gfx_end: fin"); traceFrames++; }
+}
 
 void gfx_soft_attach(Frame *fr) { (void)fr; }   /* inutilisé sur 3DS */
 
 void gfx_exit(void) {
     if (initErr) return;
-    if (vStatic) linearFree(vStatic); linearFree(vCube); linearFree(vQuad); linearFree(vMesh[0]); linearFree(vMesh[1]);
+    if (vStatic) linearFree(vStatic); linearFree(vCube); linearFree(vQuad); linearFree(vMesh[0]); linearFree(vMesh[1]); linearFree(vRect[0]); linearFree(vRect[1]);
     shaderProgramFree(&prog);
     DVLB_Free(dvlb);
     C3D_Fini();
