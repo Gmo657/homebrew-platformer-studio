@@ -7,6 +7,7 @@ from urllib.parse import urlparse, parse_qs
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import export as exporter  # noqa: E402
+import meshimport  # noqa: E402
 
 RUNTIME = os.path.join(ROOT, "runtime")
 PORT = 8765
@@ -413,9 +414,9 @@ def save_assets(name, data):
 
 def save_character(name, obj, mtl):
     d = project_dir(name)
-    ok_tris, werr = exporter.obj_to_tris(obj, mtl or "", "-z", 1.6)       # validation (taille, faces)
-    if werr:
-        return False, werr, 0
+    ok_tris, note = exporter.obj_to_tris(obj, mtl or "", "-z", 1.6)       # validation + simplification automatique
+    if not ok_tris:
+        return False, note or "Modèle vide.", 0, None
     with open(os.path.join(d, "character.obj"), "w", encoding="utf-8") as f:
         f.write(obj)
     mp = os.path.join(d, "character.mtl")
@@ -424,7 +425,7 @@ def save_character(name, obj, mtl):
             f.write(mtl)
     elif os.path.exists(mp):
         os.remove(mp)
-    return True, None, len(ok_tris)
+    return True, None, len(ok_tris), note
 
 
 def clear_character(name):
@@ -539,8 +540,17 @@ class H(BaseHTTPRequestHandler):
                 self.send(200, {"ok": True, "saved": save_assets(name, json.loads(body))})
             elif u.path == "/api/character":
                 d = json.loads(body)
-                ok, err, n = save_character(name, d.get("obj", ""), d.get("mtl"))
-                self.send(200, {"ok": ok, "error": err, "tris": n})
+                cerr = None
+                if d.get("files"):                       # .obj/.mtl/.glb/.gltf/.bin/.stl/.ply (contenu en base64)
+                    import base64
+                    obj, mtl, cerr = meshimport.convert([(f["name"], base64.b64decode(f["data"])) for f in d["files"]])
+                else:
+                    obj, mtl = d.get("obj", ""), d.get("mtl")
+                if cerr:
+                    self.send(200, {"ok": False, "error": cerr, "tris": 0})
+                else:
+                    ok, err, n, note = save_character(name, obj, mtl)
+                    self.send(200, {"ok": ok, "error": err, "tris": n, "note": note})
             elif u.path == "/api/character_clear":
                 clear_character(name)
                 self.send(200, {"ok": True})
