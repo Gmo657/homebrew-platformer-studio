@@ -3,6 +3,7 @@
  * NON TESTÉ sur console : à valider avec devkitPro / Citra. */
 #include <3ds.h>
 #include <string.h>
+#include <stdio.h>
 #include "ps.h"
 
 void gfx_exit(void);
