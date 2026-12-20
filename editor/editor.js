@@ -387,14 +387,17 @@ async function loadCharMesh() {
 }
 const readText = (file) => new Promise((res) => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsText(file); });
 const readUrl = (file) => new Promise((res) => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(file); });
+const readB64 = (file) => new Promise((res) => { const f = new FileReader(); f.onload = () => res(String(f.result).split(",")[1] || ""); f.readAsDataURL(file); });
 async function importCharacter(files) {
-  let obj = null, mtl = null;
-  for (const f of files) { if (/\.obj$/i.test(f.name)) obj = await readText(f); else if (/\.mtl$/i.test(f.name)) mtl = await readText(f); }
-  if (!obj) { log("✘ Choisissez un fichier .obj (et son .mtl pour les couleurs)."); return; }
-  const r = await api("character", { obj, mtl });
+  const list = [];
+  for (const f of files) list.push({ name: f.name, data: await readB64(f) });
+  if (!list.length) return;
+  log("… import du personnage (" + list.map((f) => f.name).join(", ") + ")");
+  let r;
+  try { r = await api("character", { files: list }); } catch (err) { log("✘ Import impossible : " + err); return; }
   if (!r.ok) { log("✘ " + r.error); return; }
   readSettings(); await api("scene?level=" + curLevel, scene); await loadCharMesh();
-  log(`✔ Personnage importé (${r.tris} triangles). Couleurs : matériaux .mtl (Kd) ; les textures ne sont pas gérées. Réglez « Face avant vers » si le modèle regarde du mauvais côté.`);
+  log(`✔ Personnage importé (${r.tris} triangles). ` + (r.note ? r.note + " " : "") + "Couleurs : matériaux (.mtl / glTF) ou couleurs de sommets ; les textures ne sont pas gérées. Réglez « Face avant vers » si le modèle regarde du mauvais côté.");
 }
 function drawCover(c, img, w, h) {
   const k = Math.max(w / img.width, h / img.height), dw = img.width * k, dh = img.height * k;

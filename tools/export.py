@@ -51,6 +51,73 @@ def parse_mtl(text):
     return mats
 
 
+def _tri_color(tri, mat, mats, vcols):
+    if mat in mats:
+        return ("m", mat)
+    cs = [vcols[i] for i in tri if vcols[i]]
+    return ("c", tuple(sum(c[a] for c in cs) / len(cs) for a in range(3))) if cs else ("m", None)
+
+
+def decimate(verts, vcols, tris, mats, limit):
+    """Simplification par regroupement de sommets (grille) : plus fine possible tout en gardant <= limit triangles.
+    Chaque triangle garde sa couleur d'origine (matériau ou couleur de sommets)."""
+    used = sorted({i for (t, _) in tris for i in t})
+    lo = [min(verts[i][a] for i in used) for a in range(3)]
+    hi = [max(verts[i][a] for i in used) for a in range(3)]
+    size = max(hi[a] - lo[a] for a in range(3)) or 1.0
+    colors = [_tri_color(t, m, mats, vcols) for (t, m) in tris]
+
+    def run(res):
+        cell = size / res
+        key = lambda v: tuple(int((v[a] - lo[a]) / cell) for a in range(3))
+        groups = {}
+        remap = {}
+        for i in used:
+            k = key(verts[i])
+            g = groups.setdefault(k, [len(groups), [0.0, 0.0, 0.0], 0])
+            for a in range(3):
+                g[1][a] += verts[i][a]
+            g[2] += 1
+            remap[i] = g[0]
+        nv = [None] * len(groups)
+        for g in groups.values():
+            nv[g[0]] = tuple(c / g[2] for c in g[1])
+        nt, seen = [], set()
+        for n, (t, m) in enumerate(tris):
+            a, b, c = remap[t[0]], remap[t[1]], remap[t[2]]
+            if a == b or b == c or a == c:
+                continue
+            k = tuple(sorted((a, b, c)))
+            if k in seen:                                   # triangle doublon (faces avant/arrière fusionnées)
+                continue
+            seen.add(k)
+            nt.append(((a, b, c), n))
+        return nv, nt
+
+    a, b, best = 2, 512, None
+    while a <= b:                                           # plus grande résolution qui respecte la limite
+        mid = (a + b) // 2
+        r = run(mid)
+        if len(r[1]) <= limit:
+            best, a = r, mid + 1
+        else:
+            b = mid - 1
+    if best is None:
+        return verts, vcols, []
+    nv, nt = best
+    out_tris, out_cols = [], [None] * len(nv)
+    fake = {}
+    for (t, n) in nt:
+        kind, val = colors[n]
+        out_tris.append((t, ("\0" + str(n)) if kind == "c" else val))
+        if kind == "c":
+            fake["\0" + str(n)] = val
+    # les couleurs de sommets sont remplacées par un « matériau » par triangle
+    mats.update({k: ((int(max(0, min(1, v[0])) * 255) << 16) | (int(max(0, min(1, v[1])) * 255) << 8)
+                     | int(max(0, min(1, v[2])) * 255)) for k, v in fake.items()})
+    return nv, out_cols, out_tris
+
+
 def obj_to_tris(obj_text, mtl_text="", facing="-z", height=1.6):
     """Retourne (triangles, avertissement). Triangle = (9 flottants, couleur). Pieds en y=0, face avant vers -Z."""
     mats = parse_mtl(mtl_text)
@@ -83,8 +150,13 @@ def obj_to_tris(obj_text, mtl_text="", facing="-z", height=1.6):
     for idx, mat in faces:
         for k in range(1, len(idx) - 1):
             tris.append(((idx[0], idx[k], idx[k + 1]), mat))
-    if len(tris) > MAX_TRIS:
-        return [], "Personnage trop détaillé : %d triangles (maximum %d pour rester fluide sur console). Simplifiez le modèle (Decimate dans Blender)." % (len(tris), MAX_TRIS)
+    note = None
+    if len(tris) > MAX_TRIS:                                         # trop détaillé : simplification automatique
+        n0 = len(tris)
+        verts, vcols, tris = decimate(verts, vcols, tris, mats, MAX_TRIS)
+        note = "Modèle simplifié automatiquement : %d -> %d triangles (limite console %d)." % (n0, len(tris), MAX_TRIS)
+        if not tris:
+            return [], "Le modèle est trop détaillé et n'a pas pu être simplifié."
     used = sorted({i for (tri, _) in tris for i in tri})
     xs, ys, zs = ([verts[i][a] for i in used] for a in range(3))
     h = max(ys) - min(ys)
@@ -109,7 +181,7 @@ def obj_to_tris(obj_text, mtl_text="", facing="-z", height=1.6):
             else:
                 col = 0xB0B0B0
         out.append((pts, col))
-    return out, None
+    return out, note
 
 
 def load_character(project_dir, sc):
