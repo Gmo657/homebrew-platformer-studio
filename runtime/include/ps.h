@@ -32,12 +32,16 @@ static inline float ps_shade(Vec3 n) {
 #define PS_MAX_ENEMIES  64
 #define PS_MAX_MOVERS   64
 #define PS_MAX_SPRINGS  64
+#define PS_MAX_CRUMBLES 32
+#define PS_MAX_BOOSTS   32
+#define PS_MAX_PORTALS  32
 #define PS_MAX_HAZARDS  128
 #define PS_MAX_BOXES    2048
 #define PS_MAX_CPS      64
 #define PS_MAX_TRIS     1500
 
 typedef struct { Vec3 pos, size; uint32_t color; } SceneBox;      /* pos = centre */
+typedef struct { Vec3 pos; float a; int link; } SceneThing;        /* a = cap en degrés (tapis), link = numéro de paire (portail) */
 typedef struct { Vec3 pos; } ScenePoint;                          /* pièce : centre ; ressort, checkpoint : pieds */
 typedef struct { Vec3 pos, range; } SceneEnemy;                   /* pos = pieds, range = amplitude de patrouille */
 typedef struct { Vec3 pos, size, range; float speed; uint32_t color; } SceneMover;   /* plateforme mobile */
@@ -57,6 +61,9 @@ typedef struct {
     const SceneMover *movers;   int nmovers;
     const ScenePoint *springs;  int nsprings;
     const SceneBox *hazards;    int nhazards;
+    const SceneBox *crumbles;   int ncrumbles;     /* plateformes qui s'effondrent */
+    const SceneThing *boosts;   int nboosts;       /* tapis d'accélération */
+    const SceneThing *portals;  int nportals;      /* portails (deux par numéro de paire) */
     const Mesh *character;      /* NULL = joueur en blocs */
     float camDist, camPitch, camFov;   /* distance, inclinaison (degrés), champ de vision (degrés) */
     bool camAuto;                      /* recentrage automatique derrière le joueur */
@@ -69,6 +76,7 @@ typedef struct { short x, y, w; uint32_t color; } LogoRun;          /* bande hor
 typedef struct {
     const char *title, *subtitle;
     int logoW, logoH; const LogoRun *logo; int nlogo;               /* logo facultatif (nlogo = 0 : titre en texte) */
+    bool timer;                                                      /* chronomètre et records activés par défaut */
 } GameMeta;
 
 const GameMeta  *game_meta(void);
@@ -95,6 +103,7 @@ typedef struct {
     bool back;           /* front montant : B / Échap */
     bool click;          /* front montant : clic souris (web) */
     int  px, py;         /* pointeur en pixels 400x240, -1 = absent */
+    int  ui;             /* bouton de l'écran tactile (voir app_ui_hit), 0 = aucun */
 } Input;
 
 /* ---------- Rendu logiciel ---------- */
@@ -133,6 +142,8 @@ typedef struct {
     Particle pt[PS_MAX_PARTS];
     unsigned rng;
     float landVy, confettiT;
+    float cr[PS_MAX_CRUMBLES];   /* minuterie des plateformes qui s'effondrent (0 = intacte) */
+    float boostT, portalCD; Vec3 boostDir;
     Vec3 mpos[PS_MAX_MOVERS];   /* position courante des plateformes mobiles */
     int state;           /* 0 = jeu, 1 = niveau gagné */
     bool finished;       /* vrai 2,5 s après la victoire : l'appli peut changer d'écran */
@@ -194,6 +205,12 @@ void audio_out_exit(void);
 void text_draw(int x, int y, int scale, const char *s, uint32_t color);
 int  text_width(const char *s, int scale);
 
+/* ---------- Menu tactile (écran du bas : 3DS, 320x240) ---------- */
+enum { UI_NONE, UI_PLAY, UI_CREDITS, UI_BACK, UI_PAUSE, UI_RESUME, UI_RESTART, UI_TIMER, UI_MENU, UI_NEXT, UI_LEVEL0 = 100 };
+typedef struct { short x, y, w, h; int id; const char *label; } UiBtn;
+#define UI_W 320
+#define UI_H 240
+
 typedef struct {
     int screen;                  /* 0 titre, 1 menu des niveaux, 2 jeu, 3 crédits */
     float t;
@@ -201,6 +218,7 @@ typedef struct {
     bool done[PS_MAX_LEVELS];
     bool direct;                 /* éditeur : jeu direct dans un niveau, sans menu */
     bool paused; int pauseSel;   /* menu pause (écran 2) */
+    bool timerOn; unsigned char timerPref;   /* chrono actif ; préférence du joueur : 0 = réglage du jeu, 1 = oui, 2 = non */
     bool winSaved, newRecord;    /* victoire déjà enregistrée / nouveau meilleur temps */
     float best[PS_MAX_LEVELS];   /* meilleurs temps en secondes, 0 = aucun */
     bool quit;
@@ -215,5 +233,10 @@ void app_render(App *a);
 
 #define PS_PLAYER_W 0.8f
 #define PS_PLAYER_H 1.6f
+
+int      app_ui_buttons(const App *a, UiBtn *out, int max);                         /* boutons de l'écran courant */
+int      app_ui_hit(const App *a, int x, int y);                                    /* id du bouton touché, 0 sinon */
+unsigned app_ui_signature(const App *a);                                            /* change quand l'écran du bas doit être redessiné */
+void     app_ui_draw(const App *a, void (*rect)(int x, int y, int w, int h, uint32_t color));
 
 #endif

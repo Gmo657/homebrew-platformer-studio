@@ -15,8 +15,12 @@ static float axis(int v) {
 static uint32_t px[GFX_W * GFX_H];
 static float inv[GFX_W * GFX_H];
 
+void ui3ds_init(void);
+int ui3ds_frame(const App *a, u32 down);
+
 int main(void) {
     gfxInitDefault();
+    ui3ds_init();
     gfxSet3D(false);
     Frame fr = { GFX_W, GFX_H, px, inv };
     gfx_soft_attach(&fr);
@@ -44,6 +48,7 @@ int main(void) {
         in.reset = (down & KEY_SELECT) != 0;
         in.start = (down & KEY_START) != 0;
         in.back = (down & KEY_B) != 0;
+        in.ui = ui3ds_frame(&app, down);                  /* écran tactile du bas */
         in.px = in.py = -1;
 
         u64 now = osGetTime();

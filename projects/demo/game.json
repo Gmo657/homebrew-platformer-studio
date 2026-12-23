@@ -4,5 +4,6 @@
  "levels": [
   "scene.json",
   "level2.json"
- ]
+ ],
+ "timer": true
 }

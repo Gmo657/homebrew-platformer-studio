@@ -22,6 +22,9 @@ static float axis(int v) {                      /* -156..156 -> -1..1 avec zone 
     return f > 1.0f ? 1.0f : (f < -1.0f ? -1.0f : f);
 }
 
+void ui3ds_init(void);
+int ui3ds_frame(const App *a, u32 down);
+
 int main(void) {
     { FILE *f = fopen("sdmc:/3ds/hps_log.txt", "w"); if (f) { fputs("debut\n", f); fclose(f); } }   /* journal neuf */
     gfxInitDefault();
@@ -35,6 +38,7 @@ int main(void) {
         while (aptMainLoop()) { hidScanInput(); if (hidKeysDown() & KEY_START) break; gspWaitForVBlank(); }
         gfx_exit(); gfxExit(); return 1;
     }
+    ui3ds_init();
     ps_trace(audio_out_init() ? "audio ok" : "audio indisponible (dspfirm.cdc absent ?)");
 
     static App app;
@@ -66,6 +70,7 @@ int main(void) {
         in.reset = (down & KEY_SELECT) != 0;
         in.start = (down & KEY_START) != 0;
         in.back = (down & KEY_B) != 0;
+        in.ui = ui3ds_frame(&app, down);                  /* écran tactile du bas */
         in.px = in.py = -1;
 
         u64 now = osGetTime();

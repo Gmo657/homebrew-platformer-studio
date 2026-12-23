@@ -23,6 +23,13 @@ SAN="-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -std=gnu11 -I
 gcc $SAN src/render.c src/gfx_soft.c src/scene_load.c src/audio.c src/game.c src/app.c platform/host/main_host.c platform/host/audio_none.c generated/scene_data.c -o /tmp/ps_san -lm || fail "compilation sanitizers"
 for m in play title menu menu1 pause win credits; do /tmp/ps_san 150 /tmp/san_$m.ppm 0 "" $m >/dev/null || fail "sanitizer ($m)"; done
 
+echo "== logique des objets (plateformes fragiles, tapis, portails)"
+gcc $SAN tests/test_objects.c src/render.c src/gfx_soft.c src/scene_load.c src/audio.c src/game.c platform/host/audio_none.c -o /tmp/ps_obj -lm || fail "compilation test objets"
+/tmp/ps_obj >/dev/null || fail "test objets"
+
+echo "== écran tactile (boutons touchables sur chaque écran)"
+for m in title menu pause win credits play; do PS_UI=/tmp/ui_$m.ppm ./ps_host 3 /tmp/x.ppm 0 "" $m >/dev/null || fail "écran tactile ($m)"; done
+
 echo "== rendu identique : données compilées / game.txt"
 for m in play title menu menu1 pause credits; do
   rm -f "$SAVE"*.sav

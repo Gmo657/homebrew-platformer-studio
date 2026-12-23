@@ -9,6 +9,18 @@
 #define W 400
 #define H 240
 
+/* Capture de l'écran tactile du bas (320x240) : PS_UI=fichier.ppm */
+static uint32_t ui_px[UI_W * UI_H];
+static void ui_put(int x, int y, int w, int h, uint32_t c) {
+    for (int j = y; j < y + h; j++) for (int i = x; i < x + w; i++) if (i >= 0 && j >= 0 && i < UI_W && j < UI_H) ui_px[j * UI_W + i] = c;
+}
+static void write_ui(const char *path) {
+    FILE *f = fopen(path, "wb"); if (!f) return;
+    fprintf(f, "P6\n%d %d\n255\n", UI_W, UI_H);
+    for (int i = 0; i < UI_W * UI_H; i++) { unsigned char rgb[3] = { (ui_px[i] >> 16) & 255, (ui_px[i] >> 8) & 255, ui_px[i] & 255 }; fwrite(rgb, 1, 3, f); }
+    fclose(f);
+}
+
 static void write_ppm(const char *path, const Frame *fr) {
     FILE *f = fopen(path, "wb");
     if (!f) { perror(path); return; }
@@ -65,6 +77,12 @@ int main(int argc, char **argv) {
     }
     app_render(&app);
     write_ppm(out, &fr);
+    if (getenv("PS_UI")) {
+        app_ui_draw(&app, ui_put); write_ui(getenv("PS_UI"));
+        /* test du toucher : le premier bouton doit être trouvé en son centre */
+        UiBtn b[24]; int nb = app_ui_buttons(&app, b, 24);
+        for (int i = 0; i < nb; i++) if (app_ui_hit(&app, b[i].x + b[i].w / 2, b[i].y + b[i].h / 2) != b[i].id) { fprintf(stderr, "ECHEC toucher bouton %d\n", b[i].id); return 1; }
+    }
     const Game *g = &app.game;
     printf("[%s] ecran=%d images=%d pos=(%.2f, %.2f, %.2f) sol=%d pieces=%d/%d morts=%d etat=%d niveaux=%d\n",
            app.sc ? app.sc->name : "-", app.screen, frames, g->p.pos.x, g->p.pos.y, g->p.pos.z, g->p.onGround,

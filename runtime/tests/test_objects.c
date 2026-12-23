@@ -1,0 +1,56 @@
+/* Test de la logique de jeu (sans affichage) : plateformes fragiles, tapis d'accélération, portails. */
+#include <stdio.h>
+#include <string.h>
+#include <math.h>
+#include "ps.h"
+
+static int fails;
+#define CHECK(c, msg) do { if (!(c)) { printf("ECHEC : %s\n", msg); fails++; } } while (0)
+
+static const char *LEVEL =
+    "name test\nstart 0 0 0\n"
+    "box 0 -0.5 0 10 1 10 5DB04A\n"
+    "crumble 0 -0.3 -8 4 0.6 4 C89B5A\n"       /* plateforme fragile : dessus à y = 0 */
+    "boost 6 0 6 0\n"
+    "portal -6 0 6 1\nportal 6 0 -6 1\n";
+
+static Input none(void) { Input i; memset(&i, 0, sizeof i); i.px = i.py = -1; return i; }
+
+int main(void) {
+    static SceneData sc; static Game g;
+    CHECK(scene_parse(LEVEL, (int)strlen(LEVEL), &sc), "scene_parse");
+    CHECK(sc.ncrumbles == 1 && sc.nboosts == 1 && sc.nportals == 2, "comptage des objets");
+    Input in = none();
+
+    /* 1. plateforme fragile */
+    game_init(&g, &sc);
+    g.p.pos = v3(0, 0.0f, -8); g.p.vel = v3(0, 0, 0);
+    for (int i = 0; i < 20; i++) game_update(&g, &in, 1 / 60.0f);
+    CHECK(g.p.onGround, "debout sur la plateforme fragile");
+    CHECK(g.cr[0] > 0, "la minuterie demarre");
+    for (int i = 0; i < 60; i++) game_update(&g, &in, 1 / 60.0f);             /* > 0,6 s : elle tombe */
+    CHECK(g.cr[0] >= 0.6f, "la plateforme est tombee");
+    CHECK(g.p.pos.y < -0.5f, "le joueur tombe avec elle");
+    game_init(&g, &sc);                                                          /* réapparition sans joueur dessus */
+    g.cr[0] = 3.55f;
+    for (int i = 0; i < 20; i++) game_update(&g, &in, 1 / 60.0f);
+    CHECK(g.cr[0] == 0.0f, "la plateforme reapparait");
+
+    /* 2. tapis d'accélération (cap 0° = vers -Z) */
+    game_init(&g, &sc);
+    g.p.pos = v3(6, 0, 6); g.p.vel = v3(0, 0, 0);
+    float vmax = 0;
+    for (int i = 0; i < 20; i++) { game_update(&g, &in, 1 / 60.0f); float v = -g.p.vel.z; if (v > vmax) vmax = v; }
+    CHECK(vmax > 12.0f, "le tapis accelere vers -Z");
+
+    /* 3. portails */
+    game_init(&g, &sc);
+    g.p.pos = v3(-6, 0, 6); g.p.vel = v3(0, 0, 0);
+    for (int i = 0; i < 5; i++) game_update(&g, &in, 1 / 60.0f);
+    CHECK(fabsf(g.p.pos.x - 6.0f) < 1.0f && fabsf(g.p.pos.z + 6.0f) < 1.0f, "teleportation vers l'autre portail");
+    for (int i = 0; i < 30; i++) game_update(&g, &in, 1 / 60.0f);
+    CHECK(fabsf(g.p.pos.x - 6.0f) < 1.0f, "pas de rebond immediat (delai de recharge)");
+
+    if (!fails) puts("OK : logique des objets");
+    return fails ? 1 : 0;
+}
