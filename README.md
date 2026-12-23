@@ -48,10 +48,13 @@
 
 ## 🆕 Nouveautés
 
-- **Menu pause** (START en jeu) : reprendre, recommencer, retour au menu.
-- **Chrono, records et sauvegarde** : temps affiché en jeu, meilleur temps par niveau sur les tuiles du menu, progression enregistrée sur la carte SD (`sdmc:/3ds/`, `sd:/`, `fs:/vol/external01/`).
+- **Menu tactile (3DS)** : l'écran du bas affiche de vrais boutons (jouer, niveaux, pause, reprendre, recommencer, chrono, menu). Le jeu reste jouable aux boutons.
+- **Nouveaux objets** dans l'éditeur : **plateforme fragile** (tremble puis tombe, réapparaît), **tapis d'accélération** (choisissez le cap en degrés), **portails** (deux portails avec le même numéro sont reliés).
+- **Chronomètre optionnel** : case « Chronomètre et records » dans l'éditeur (réglage du créateur) ; le joueur peut aussi l'activer/désactiver dans le menu pause (mémorisé sur la carte SD).
+- **Effets** : ombre sous le joueur, particules, animation de marche.
+- **Menu pause** (START en jeu), **records** par niveau, **sauvegarde** sur la carte SD.
 - **Écran « À propos »** sur le titre (SELECT / 1 / MINUS / R selon la plateforme).
-- **Import de personnage** : `.obj` (+`.mtl`), `.glb`, `.gltf`, `.stl`, `.ply` ; les modèles trop détaillés sont simplifiés automatiquement.
+- **Import de personnage** : `.obj` (+`.mtl`), `.glb`, `.gltf`, `.stl`, `.ply` ; simplification automatique des modèles trop détaillés.
 - **Tests automatiques** : `bash tools/selftest.sh` (et vérification GitHub à chaque modification).
 
 ## 🛠️ Dépannage console

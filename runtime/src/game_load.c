@@ -42,7 +42,7 @@ static void copy_rest(const char *p, const char *e, char *out, int cap) {
 
 bool game_parse(const char *text, int len) {
     s_text = text; s_n = 0; s_title[0] = s_sub[0] = 0;
-    s_meta.title = s_title; s_meta.subtitle = s_sub; s_meta.logoW = s_meta.logoH = 0; s_meta.logo = s_logo; s_meta.nlogo = 0;
+    s_meta.title = s_title; s_meta.subtitle = s_sub; s_meta.logoW = s_meta.logoH = 0; s_meta.logo = s_logo; s_meta.nlogo = 0; s_meta.timer = true;
     const char *p = text, *end = text + len;
     int cur = -1;
     while (p < end) {
@@ -56,6 +56,7 @@ bool game_parse(const char *text, int len) {
             const char *q;
             if (starts(p, le, "title")) copy_rest(p + 5, le, s_title, sizeof s_title);
             else if (starts(p, le, "subtitle")) copy_rest(p + 8, le, s_sub, sizeof s_sub);
+            else if (starts(p, le, "timer")) { q = p + 5; s_meta.timer = to_int(&q, le) != 0; }
             else if (starts(p, le, "logo")) { q = p + 4; s_meta.logoW = to_int(&q, le); s_meta.logoH = to_int(&q, le); }
             else if (starts(p, le, "run") && s_meta.nlogo < 1400) {
                 q = p + 3; LogoRun *r = &s_logo[s_meta.nlogo++];

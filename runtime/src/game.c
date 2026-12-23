@@ -14,10 +14,20 @@
 
 /* ---------- solides : plateformes fixes puis mobiles ---------- */
 static int n_movers(const Game *g) { return g->sc->nmovers < PS_MAX_MOVERS ? g->sc->nmovers : PS_MAX_MOVERS; }
-static int solid_count(const Game *g) { return g->sc->nboxes + n_movers(g); }
+static int n_crumbles(const Game *g) { return g->sc->ncrumbles < PS_MAX_CRUMBLES ? g->sc->ncrumbles : PS_MAX_CRUMBLES; }
+static int solid_count(const Game *g) { return g->sc->nboxes + n_movers(g) + n_crumbles(g); }
+#define CRUMBLE_DELAY 0.6f      /* secousse avant la chute */
+#define CRUMBLE_BACK  3.6f      /* réapparition */
+#define BOOST_SPEED   17.0f
 static SceneBox solid(const Game *g, int i) {
     if (i < g->sc->nboxes) return g->sc->boxes[i];
     int m = i - g->sc->nboxes;
+    if (m >= n_movers(g)) {                                                  /* plateforme fragile : solide tant qu'elle n'est pas tombée */
+        int c = m - n_movers(g);
+        SceneBox cb = g->sc->crumbles[c];
+        if (g->cr[c] >= CRUMBLE_DELAY) { cb.pos = v3(0, -1000.0f, 0); cb.size = v3(0, 0, 0); }
+        return cb;
+    }
     SceneBox b = { g->mpos[m], g->sc->movers[m].size, g->sc->movers[m].color };
     return b;
 }
@@ -39,6 +49,8 @@ static void respawn(Game *g) {
     g->p.onGround = false;
     g->p.coyote = 0;
     g->p.airJumps = 1;
+    for (int i = 0; i < PS_MAX_CRUMBLES; i++) g->cr[i] = 0;
+    g->boostT = 0; g->portalCD = 0;
 }
 
 /* ---------- caméra ---------- */
@@ -244,7 +256,10 @@ void game_update(Game *g, const Input *in, float dt) {
     Vec3 wish = v3add(v3mul(F, in->ly), v3mul(R, in->lx));
     float mag = sqrtf(v3dot(wish, wish));
     if (mag > 1.0f) wish = v3mul(wish, 1.0f / mag);
+    if (g->boostT > 0) g->boostT -= dt;
+    if (g->portalCD > 0) g->portalCD -= dt;
     Vec3 target = v3mul(wish, RUN_SPEED);
+    if (g->boostT > 0) target = v3add(target, v3mul(g->boostDir, BOOST_SPEED * (g->boostT / 0.7f)));
     float acc = (p->onGround ? 55.0f : 22.0f) * dt;
     float dx = target.x - p->vel.x, dz = target.z - p->vel.z;
     float dl = sqrtf(dx * dx + dz * dz);
@@ -278,6 +293,53 @@ void game_update(Game *g, const Input *in, float dt) {
         SceneBox sb = { v3(sc->springs[i].pos.x, sc->springs[i].pos.y + 0.15f, sc->springs[i].pos.z), v3(0.9f, 0.3f, 0.9f), 0 };
         if (overlap_box(p->pos, &sb) && p->vel.y <= 0.5f) {
             burst(g, p->pos, 6, 0xFFA040, 2.2f, 2.0f); p->vel.y = SPRING_SPEED; p->onGround = false; p->airJumps = 1; p->coyote = 0; p->cutOk = false; audio_play(SFX_SPRING);
+        }
+    }
+
+    /* Tapis d'accélération */
+    for (int i = 0; i < sc->nboosts && i < PS_MAX_BOOSTS; i++) {
+        float bx = p->pos.x - sc->boosts[i].pos.x, bz = p->pos.z - sc->boosts[i].pos.z, by = p->pos.y - sc->boosts[i].pos.y;
+        if (bx * bx + bz * bz < 0.75f * 0.75f && by > -0.3f && by < 0.5f) {
+            float yr = sc->boosts[i].a * DEG2RAD;
+            if (g->boostT < 0.3f) { burst(g, p->pos, 6, 0x60E8FF, 3.0f, 1.0f); audio_play(SFX_SPRING); }
+            g->boostDir = v3(sinf(yr), 0, -cosf(yr)); g->boostT = 0.7f;
+            p->vel.x = g->boostDir.x * BOOST_SPEED; p->vel.z = g->boostDir.z * BOOST_SPEED;          /* coup de fouet immédiat */
+            if (p->onGround) { p->vel.y = 4.0f; p->onGround = false; p->cutOk = false; }
+        }
+    }
+
+    /* Portails : deux portails de même numéro sont reliés */
+    for (int i = 0; i < sc->nportals && i < PS_MAX_PORTALS && g->portalCD <= 0; i++) {
+        float qx = p->pos.x - sc->portals[i].pos.x, qz = p->pos.z - sc->portals[i].pos.z, qy = p->pos.y - sc->portals[i].pos.y;
+        if (qx * qx + qz * qz < 0.8f * 0.8f && qy > -0.5f && qy < 2.0f) {
+            for (int j = 0; j < sc->nportals && j < PS_MAX_PORTALS; j++) {
+                if (j == i || sc->portals[j].link != sc->portals[i].link) continue;
+                burst(g, p->pos, 8, 0xD890FF, 2.5f, 2.0f);
+                p->pos = sc->portals[j].pos; p->pos.y += 0.05f;
+                burst(g, p->pos, 8, 0xD890FF, 2.5f, 2.0f);
+                g->portalCD = 0.9f; audio_play(SFX_CHECK);
+                break;
+            }
+            break;
+        }
+    }
+
+    /* Plateformes fragiles : la minuterie démarre quand on se tient dessus */
+    for (int i = 0; i < n_crumbles(g); i++) {
+        const SceneBox *cb = &sc->crumbles[i];
+        float top = cb->pos.y + cb->size.y * 0.5f;
+        bool on = p->onGround && fabsf(p->pos.y - top) < 0.1f &&
+                  fabsf(p->pos.x - cb->pos.x) <= cb->size.x * 0.5f + PS_PLAYER_W * 0.5f &&
+                  fabsf(p->pos.z - cb->pos.z) <= cb->size.z * 0.5f + PS_PLAYER_W * 0.5f;
+        if (g->cr[i] == 0.0f && on) { g->cr[i] = 0.0001f; burst(g, v3(cb->pos.x, top, cb->pos.z), 4, 0xC8A878, 1.5f, 1.0f); }
+        if (g->cr[i] > 0.0f) {
+            g->cr[i] += dt;
+            if (g->cr[i] >= CRUMBLE_BACK) {
+                bool inside = fabsf(p->pos.x - cb->pos.x) <= cb->size.x * 0.5f + PS_PLAYER_W * 0.5f &&
+                              fabsf(p->pos.z - cb->pos.z) <= cb->size.z * 0.5f + PS_PLAYER_W * 0.5f &&
+                              p->pos.y > cb->pos.y - cb->size.y * 0.5f - PS_PLAYER_H && p->pos.y < top + 0.1f;
+                g->cr[i] = inside ? CRUMBLE_BACK - 0.05f : 0.0f;          /* attend que le joueur soit parti */
+            }
         }
     }
 
@@ -337,6 +399,32 @@ void game_draw(Game *g) {
     for (int i = 0; i < n_movers(g); i++)
         gfx_draw_box(g->mpos[i], sc->movers[i].size, sc->movers[i].color);
 
+    for (int i = 0; i < n_crumbles(g); i++) {                       /* plateformes fragiles : secousse puis chute */
+        SceneBox cb = sc->crumbles[i];
+        float t = g->cr[i], dx = 0, dy = 0;
+        if (t > 0 && t < CRUMBLE_DELAY) dx = sinf(t * 70.0f) * 0.05f;
+        else if (t >= CRUMBLE_DELAY) { float f = t - CRUMBLE_DELAY; dy = -f * f * 14.0f; if (dy < -30.0f || t > CRUMBLE_BACK - 0.5f) continue; }
+        gfx_draw_box(v3(cb.pos.x + dx, cb.pos.y + dy, cb.pos.z), cb.size, cb.color);
+        gfx_draw_box(v3(cb.pos.x + dx, cb.pos.y + dy + cb.size.y * 0.5f + 0.01f, cb.pos.z), v3(cb.size.x * 0.6f, 0.03f, 0.12f), 0x7A5A30);   /* fissure */
+    }
+    for (int i = 0; i < sc->nboosts && i < PS_MAX_BOOSTS; i++) {   /* tapis : plaque + flèches qui défilent */
+        Vec3 b = sc->boosts[i].pos; float yr = sc->boosts[i].a * DEG2RAD, fx = sinf(yr), fz = -cosf(yr);
+        gfx_draw_box(v3(b.x, b.y + 0.05f, b.z), v3(1.2f, 0.1f, 1.2f), 0x0E7A90);
+        for (int k = 0; k < 3; k++) {
+            float u = g->t * 1.5f + k * 0.33f;
+            float ph = (u - (float)(int)u) - 0.5f;
+            gfx_draw_box(v3(b.x + fx * ph * 1.0f, b.y + 0.12f, b.z + fz * ph * 1.0f), v3(0.5f, 0.05f, 0.14f), 0x60E8FF);
+        }
+    }
+    for (int i = 0; i < sc->nportals && i < PS_MAX_PORTALS; i++) {   /* portails : disque + cubes en orbite */
+        static const uint32_t pc[4] = { 0xB050FF, 0x30D0FF, 0xFF60B0, 0x80FF60 };
+        Vec3 q = sc->portals[i].pos; uint32_t col = pc[(sc->portals[i].link - 1) & 3];
+        gfx_draw_box(v3(q.x, q.y + 0.05f, q.z), v3(1.4f, 0.1f, 1.4f), 0x201838);
+        for (int k = 0; k < 4; k++) {
+            float a = g->t * 2.5f + k * 1.5708f;
+            gfx_draw_box(v3(q.x + cosf(a) * 0.6f, q.y + 0.9f + sinf(g->t * 3.0f + k) * 0.5f, q.z + sinf(a) * 0.6f), v3(0.2f, 0.2f, 0.2f), col);
+        }
+    }
     for (int i = 0; i < sc->nhazards && i < PS_MAX_HAZARDS; i++)
         gfx_draw_box(sc->hazards[i].pos, sc->hazards[i].size, sc->hazards[i].color);
 

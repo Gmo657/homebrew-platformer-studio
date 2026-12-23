@@ -13,7 +13,7 @@ MAX_CLIP_SAMPLES = 1000000       # ~60 s à 16 kHz
 MAX_TOTAL_SAMPLES = 2400000      # ~4,8 Mo de sons au total
 LOGO_MAX_RUNS = 1400
 CLIP_LEVEL0 = 9
-LIMITS = {"coin": 256, "enemy": 64, "mover": 64, "spring": 64, "hazard": 128, "box": 2048, "checkpoint": 64}
+LIMITS = {"crumble": 32, "boost": 32, "portal": 32, "coin": 256, "enemy": 64, "mover": 64, "spring": 64, "hazard": 128, "box": 2048, "checkpoint": 64}
 
 
 def color(s, default=0x909090):
@@ -220,6 +220,12 @@ def level_text(sc, tris=None):
         elif t == "mover":
             out.append("mover %s %s %06X %s %g" % (n(pos), n(o.get("size", [3, 1, 3])), color(o.get("color"), 0x8A8AD0),
                                                  n(o.get("range", [4, 0, 0])), float(o.get("speed", 1.0))))
+        elif t == "crumble":
+            out.append("crumble %s %s %06X" % (n(pos), n(o.get("size", [3, 0.6, 3])), color(o.get("color"), 0xC89B5A)))
+        elif t == "boost":
+            out.append("boost %s %g" % (n(pos), float(o.get("yaw", 0))))
+        elif t == "portal":
+            out.append("portal %s %d" % (n(pos), int(o.get("link", 1))))
         elif t == "enemy":
             out.append("enemy %s %s" % (n(pos), n(o.get("range", [2, 0, 0]))))
         elif t in ("coin", "start", "goal", "checkpoint", "spring"):
@@ -236,6 +242,7 @@ def gen_level(L, sc, pdir, P):
     by = lambda t: [o for o in objs if o.get("type") == t]
     boxes, coins, enemies, starts, goals = by("box"), by("coin"), by("enemy"), by("start"), by("goal")
     cps, movers, springs, hazards = by("checkpoint"), by("mover"), by("spring"), by("hazard")
+    crumbles, boosts, portals = by("crumble"), by("boost"), by("portal")
 
     if not starts:
         warnings.append("Aucun point de départ : utilisation de (0, 2, 0).")
@@ -246,6 +253,15 @@ def gen_level(L, sc, pdir, P):
     for t, lst in (("coin", coins), ("enemy", enemies), ("mover", movers), ("spring", springs), ("hazard", hazards), ("box", boxes), ("checkpoint", cps)):
         if len(lst) > LIMITS[t]:
             warnings.append("Limite dépassée pour « %s » (%d max) : l'excédent est ignoré." % (t, LIMITS[t]))
+    for t, lst in (("crumble", crumbles), ("boost", boosts), ("portal", portals)):
+        if len(lst) > LIMITS[t]:
+            warnings.append("Limite dépassée pour « %s » (%d max) : l'excédent est ignoré." % (t, LIMITS[t]))
+    links = {}
+    for o in portals[:32]:
+        links[int(o.get("link", 1))] = links.get(int(o.get("link", 1)), 0) + 1
+    for k, cnt in sorted(links.items()):
+        if cnt != 2:
+            warnings.append("Portail n°%d : %d exemplaire(s) (il en faut exactement 2 avec le même numéro)." % (k, cnt))
     tris, werr = load_character(pdir, sc)
     if werr:
         warnings.append(werr)
@@ -262,6 +278,9 @@ def gen_level(L, sc, pdir, P):
     arr("SceneBox", "boxes", boxes[:2048], lambda b: "{ %s, %s, 0x%06X }" % (v(b.get("pos")), v(b.get("size"), (2, 1, 2)), color(b.get("color"))), "{ {0,0,0}, {0,0,0}, 0 }")
     arr("SceneBox", "hazards", hazards[:128], lambda b: "{ %s, %s, 0x%06X }" % (v(b.get("pos")), v(b.get("size"), (2, .5, 2)), color(b.get("color"), 0xD02020)), "{ {0,0,0}, {0,0,0}, 0 }")
     arr("SceneMover", "movers", movers[:64], lambda m: "{ %s, %s, %s, %s, 0x%06X }" % (v(m.get("pos")), v(m.get("size"), (3, 1, 3)), v(m.get("range"), (4, 0, 0)), f(m.get("speed", 1.0)), color(m.get("color"), 0x8A8AD0)), "{ {0,0,0}, {0,0,0}, {0,0,0}, 0, 0 }")
+    arr("SceneBox", "crumbles", crumbles[:32], lambda b: "{ %s, %s, 0x%06X }" % (v(b.get("pos")), v(b.get("size"), (3, .6, 3)), color(b.get("color"), 0xC89B5A)), "{ {0,0,0}, {0,0,0}, 0 }")
+    arr("SceneThing", "boosts", boosts[:32], lambda b: "{ %s, %s, 0 }" % (v(b.get("pos")), f(b.get("yaw", 0))), "{ {0,0,0}, 0, 0 }")
+    arr("SceneThing", "portals", portals[:32], lambda b: "{ %s, 0, %d }" % (v(b.get("pos")), int(b.get("link", 1))), "{ {0,0,0}, 0, 0 }")
     arr("ScenePoint", "coins", coins[:256], lambda c: "{ %s }" % v(c.get("pos")), "{ {0,0,0} }")
     arr("ScenePoint", "springs", springs[:64], lambda c: "{ %s }" % v(c.get("pos")), "{ {0,0,0} }")
     arr("ScenePoint", "checkpoints", cps[:64], lambda c: "{ %s }" % v(c.get("pos")), "{ {0,0,0} }")
@@ -284,6 +303,9 @@ def gen_level(L, sc, pdir, P):
     L.append("  .movers = " + P + "movers, .nmovers = %d," % len(movers[:64]))
     L.append("  .springs = " + P + "springs, .nsprings = %d," % len(springs[:64]))
     L.append("  .hazards = " + P + "hazards, .nhazards = %d," % len(hazards[:128]))
+    L.append("  .crumbles = " + P + "crumbles, .ncrumbles = %d," % len(crumbles[:32]))
+    L.append("  .boosts = " + P + "boosts, .nboosts = %d," % len(boosts[:32]))
+    L.append("  .portals = " + P + "portals, .nportals = %d," % len(portals[:32]))
     L.append("  .character = %s," % ("&" + P + "character" if tris else "0"))
     L.append("  .camDist = %s, .camPitch = %s, .camFov = %s, .camAuto = %s," % (f(d), f(p), f(fv), "true" if au else "false"))
     L.append("};")
@@ -305,7 +327,7 @@ def load_game(pdir):
         with open(gp, encoding="utf-8") as fh:
             g = json.load(fh)
     levels = [x for x in g.get("levels", []) if re.fullmatch(r"[A-Za-z0-9_-]+\.json", str(x))] or ["scene.json"]
-    return {"title": g.get("title", ""), "subtitle": g.get("subtitle", ""), "levels": levels[:MAX_LEVELS],
+    return {"title": g.get("title", ""), "subtitle": g.get("subtitle", ""), "timer": bool(g.get("timer", True)), "levels": levels[:MAX_LEVELS],
             "logo": g.get("logo") or None, "audio": g.get("audio") or {}}
 
 
@@ -336,7 +358,7 @@ def read_clips(pdir, game, warnings):
 
 
 def game_text(game, level_texts):
-    out = ["title " + fold(game["title"] or "JEU", 40), "subtitle " + fold(game["subtitle"], 80)]
+    out = ["title " + fold(game["title"] or "JEU", 40), "subtitle " + fold(game["subtitle"], 80), "timer %d" % (1 if game["timer"] else 0)]
     lg = game["logo"]
     if lg and lg.get("runs"):
         out.append("logo %d %d" % (int(lg["w"]), int(lg["h"])))
@@ -394,9 +416,9 @@ def export(scene_path, out_path):
         for x, y, w, c in lg["runs"][:LOGO_MAX_RUNS]:
             L.append("  { %d, %d, %d, 0x%06X }," % (int(x), int(y), int(w), color(c)))
         L.append("};")
-    L.append('static const GameMeta meta = { "%s", "%s", %d, %d, %s, %d };' % (
+    L.append('static const GameMeta meta = { "%s", "%s", %d, %d, %s, %d, %s };' % (
         fold(game["title"] or "JEU", 40), fold(game["subtitle"], 80), int(lg["w"]) if lg else 0, int(lg["h"]) if lg else 0,
-        "logo_runs" if lg else "0", len(lg["runs"][:LOGO_MAX_RUNS]) if lg else 0))
+        "logo_runs" if lg else "0", len(lg["runs"][:LOGO_MAX_RUNS]) if lg else 0, "true" if game["timer"] else "false"))
     clips = read_clips(pdir, game, warnings)
     for slot, (rate, arr) in clips.items():
         L.append("static const int16_t clip_%d[] = {" % slot)

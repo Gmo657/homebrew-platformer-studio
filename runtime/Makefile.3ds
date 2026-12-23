@@ -26,10 +26,10 @@ LIBS    := -L$(CTRULIB)/lib -lcitro3d -lctru -lm
 endif
 
 ifeq ($(SOFT),1)
-SRC := src/render.c src/gfx_soft.c src/scene_load.c src/audio.c src/game.c src/app.c platform/n3ds/main_3ds_soft.c platform/n3ds/audio_3ds.c generated/scene_data.c
+SRC := src/render.c src/gfx_soft.c src/scene_load.c src/audio.c src/game.c src/app.c platform/n3ds/main_3ds_soft.c platform/n3ds/ui_3ds.c platform/n3ds/audio_3ds.c generated/scene_data.c
 OBJ := $(patsubst %.c,$(BUILD)/%.o,$(SRC))
 else
-SRC := src/scene_load.c src/audio.c src/game.c src/app.c platform/n3ds/main_3ds.c platform/n3ds/gfx_c3d.c platform/n3ds/audio_3ds.c generated/scene_data.c
+SRC := src/scene_load.c src/audio.c src/game.c src/app.c platform/n3ds/main_3ds.c platform/n3ds/ui_3ds.c platform/n3ds/gfx_c3d.c platform/n3ds/audio_3ds.c generated/scene_data.c
 OBJ := $(patsubst %.c,$(BUILD)/%.o,$(SRC)) $(BUILD)/vshader_shbin.o
 endif
 

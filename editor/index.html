@@ -21,6 +21,9 @@
   <button data-add="mover">+ Mobile</button>
   <button data-add="spring">Ressort</button>
   <button data-add="hazard">Danger</button>
+  <button data-add="crumble">Fragile</button>
+  <button data-add="boost">Tapis</button>
+  <button data-add="portal">Portail</button>
   <button id="undo" title="Ctrl+Z">↶</button><button id="redo" title="Ctrl+Y">↷</button>
   <button id="dup">Dupliquer</button>
   <button id="del">Supprimer</button>
@@ -44,6 +47,7 @@
     <h3>Écran titre du jeu</h3>
     <label>Titre <input id="gTitle" maxlength="40"></label>
     <label>Sous-titre <input id="gSub" maxlength="80"></label>
+    <label>Chronomètre et records <input type="checkbox" id="gTimer" checked></label>
     <label>Logo (image) <input type="file" id="logoFile" accept="image/*" style="width:120px"></label>
     <div class="row"><canvas id="prevLogo" width="192" height="96"></canvas></div>
     <div class="row"><button id="logoClear">Retirer le logo</button><small id="logoStatus">Titre en texte</small></div>

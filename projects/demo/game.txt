@@ -1,5 +1,6 @@
 title Demo Plateformes
 subtitle Un jeu cree avec Homebrew Platformer Studio
+timer 1
 @level
 name Demo Plateformes
 sky 7EC8F0
