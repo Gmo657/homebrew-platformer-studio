@@ -47,6 +47,12 @@ int main(int argc, char **argv) {
         int n = atoi(mode + 4);
         for (int i = 0; i < n; i++) { in.rx = 1.0f; app_update(&app, &in, 1.0f / 60.0f); in.rx = 0; app_update(&app, &in, 1.0f / 60.0f); }
     }
+    if (strcmp(mode, "pause") == 0 || strcmp(mode, "win") == 0) {      /* titre -> menu -> niveau 1 -> pause / victoire */
+        for (int k = 0; k < 2; k++) { in.start = true; app_update(&app, &in, 1.0f / 60.0f); in.start = false; app_update(&app, &in, 1.0f / 60.0f); }
+        for (int k = 0; k < 90; k++) app_update(&app, &in, 1.0f / 60.0f);          /* 1,5 s de jeu */
+        if (mode[0] == 'p') { in.start = true; app_update(&app, &in, 1.0f / 60.0f); in.start = false; in.ly = -1.0f; app_update(&app, &in, 1.0f / 60.0f); in.ly = 0; }
+        else { app.game.state = 1; app.game.stateT = 0; app_update(&app, &in, 1.0f / 60.0f); }
+    }
     if (strcmp(mode, "credits") == 0) { in.reset = true; app_update(&app, &in, 1.0f / 60.0f); in.reset = false; }
     for (int i = 0; i < frames; i++) {
         memset(&in, 0, sizeof in); in.px = in.py = -1;

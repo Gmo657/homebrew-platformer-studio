@@ -3,6 +3,66 @@
 #include "ps.h"
 #include <string.h>
 
+#ifndef PS_RESET_NAME
+#define PS_RESET_NAME "SELECT"      /* nom de la touche « recommencer / crédits » (Wii : 1, Wii U : MINUS, web : R) */
+#endif
+
+/* ---------- Sauvegarde (niveaux terminés + meilleurs temps) ----------
+ * Active seulement si la plateforme définit PS_SAVE_DIR (3DS, Wii, Wii U, PC). Un échec d'écriture est sans conséquence. */
+#ifdef PS_SAVE_DIR
+#include <stdio.h>
+typedef struct { char magic[4]; int n; float best[PS_MAX_LEVELS]; unsigned char done[PS_MAX_LEVELS]; } SaveData;
+
+static void save_path(char *out, int cap) {
+    const GameMeta *m = game_meta();
+    int k = 0;
+    for (const char *p = PS_SAVE_DIR "hps_"; *p && k < cap - 1; p++) out[k++] = *p;
+    if (m && m->title)
+        for (const char *p = m->title; *p && k < cap - 12; p++)
+            if ((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9')) out[k++] = *p;
+    for (const char *p = ".sav"; *p && k < cap - 1; p++) out[k++] = *p;
+    out[k] = 0;
+}
+static void save_load(App *a) {
+    char path[160]; save_path(path, sizeof path);
+    FILE *f = fopen(path, "rb"); if (!f) return;
+    SaveData d;
+    if (fread(&d, sizeof d, 1, f) == 1 && d.magic[0] == 'H' && d.magic[1] == 'P' && d.magic[2] == 'S' && d.magic[3] == '1')
+        for (int i = 0; i < a->nlev && i < PS_MAX_LEVELS; i++) {
+            a->done[i] = d.done[i] != 0;
+            a->best[i] = (d.best[i] > 0.0f && d.best[i] < 100000.0f) ? d.best[i] : 0.0f;
+        }
+    fclose(f);
+}
+static void save_store(const App *a) {
+    char path[160]; save_path(path, sizeof path);
+    SaveData d; memset(&d, 0, sizeof d);
+    d.magic[0] = 'H'; d.magic[1] = 'P'; d.magic[2] = 'S'; d.magic[3] = '1'; d.n = a->nlev;
+    for (int i = 0; i < a->nlev && i < PS_MAX_LEVELS; i++) { d.best[i] = a->best[i]; d.done[i] = a->done[i]; }
+    FILE *f = fopen(path, "wb"); if (!f) return;
+    fwrite(&d, sizeof d, 1, f); fclose(f);
+}
+#else
+static void save_load(App *a) { (void)a; }
+static void save_store(const App *a) { (void)a; }
+#endif
+
+/* « M:SS.D » (secondes -> texte) */
+static void fmt_time(char *o, float t) {
+    if (t < 0) t = 0;
+    if (t > 5999.9f) t = 5999.9f;
+    int d = (int)(t * 10.0f + 0.5f), m = d / 600, sec = (d / 10) % 60, k = 0;
+    if (m >= 10) o[k++] = (char)('0' + m / 10);
+    o[k++] = (char)('0' + m % 10); o[k++] = ':';
+    o[k++] = (char)('0' + sec / 10); o[k++] = (char)('0' + sec % 10); o[k++] = '.'; o[k++] = (char)('0' + d % 10); o[k] = 0;
+}
+static void cat(char *dst, int cap, const char *src) {
+    int k = 0; while (dst[k]) k++;
+    while (*src && k < cap - 1) dst[k++] = *src++;
+    dst[k] = 0;
+}
+
+
 /* ---------- police 5x7 ---------- */
 static const char FONT_CHARS[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:-!?/+',()><*";
 static const unsigned char FONT[][7] = {
@@ -117,7 +177,7 @@ static void open_level(App *a, int i) {
     a->sc = s; a->cur = i;
     gfx_level(s);
     game_init(&a->game, s);
-    a->screen = 2;
+    a->screen = 2; a->paused = false; a->winSaved = false; a->newRecord = false;
     audio_music_slot(CLIP_LEVEL0 + i);
 }
 
@@ -130,6 +190,7 @@ void app_init(App *a, int startLevel) {
     a->nlev = level_count();
     if (a->nlev > PS_MAX_LEVELS) a->nlev = PS_MAX_LEVELS;
     level_cache(a->nlev);
+    if (startLevel < 0) save_load(a);          /* progression : pas en mode « Ce niveau » de l'éditeur */
     last_px = last_py = -2;
     if (startLevel >= 0 && startLevel < a->nlev) { a->direct = true; open_level(a, startLevel); }
     else { a->screen = 0; audio_music_slot(CLIP_TITLE); }
@@ -183,14 +244,40 @@ void app_update(App *a, const Input *in, float dt) {
         if (in->click && in->px >= 0) { int t = tile_at(a, in->px, in->py); if (t >= 0) { a->sel = t; open_level(a, t); } }
         else if (ok) open_level(a, a->sel);
         else if (in->back) { a->screen = 0; }
-    } else {
-        game_update(&a->game, in, dt);
+    } else {                                                /* jeu */
+        Game *g = &a->game;
+        int items = a->direct ? 2 : 3;
+        if (a->paused) {                                    /* menu pause : le jeu est figé */
+            if (vy) a->pauseSel -= vy;
+            if (a->pauseSel < 0) a->pauseSel = 0;
+            if (a->pauseSel >= items) a->pauseSel = items - 1;
+            int pick = -1;
+            if (in->start || in->back) pick = 0;
+            else if (in->jumpPressed) pick = a->pauseSel;
+            else if (in->click && in->px >= 100 && in->px < 300)
+                for (int i = 0; i < items; i++) if (in->py >= 98 + i * 24 && in->py < 118 + i * 24) { a->pauseSel = i; pick = i; }
+            if (pick == 0) a->paused = false;
+            else if (pick == 1) { game_init(g, a->sc); a->paused = false; a->winSaved = false; a->newRecord = false; }
+            else if (pick == 2) { a->paused = false; go_menu(a); }
+            return;
+        }
+        if (in->start && g->state == 0 && !a->direct) { a->paused = true; a->pauseSel = 0; return; }
+        if (in->start && g->state == 0 && a->direct) { a->paused = true; a->pauseSel = 0; return; }
+        game_update(g, in, dt);
+        if (g->state == 1 && !a->winSaved) {                /* victoire : temps, record, progression */
+            a->winSaved = true; a->newRecord = false;
+            if (!a->direct) {
+                if (a->best[a->cur] <= 0.0f || g->time < a->best[a->cur]) { a->best[a->cur] = g->time; a->newRecord = true; }
+                a->done[a->cur] = true;
+                save_store(a);
+            }
+        }
         if (a->direct) {
-            if (a->game.finished) game_init(&a->game, a->sc);
-        } else if (in->start || in->back) {
+            if (g->finished) game_init(g, a->sc), a->winSaved = false;
+        } else if (g->state == 1 && (in->start || in->back)) {
+            a->sel = a->cur + 1 < a->nlev ? a->cur + 1 : a->cur;
             go_menu(a);
-        } else if (a->game.finished) {
-            a->done[a->cur] = true;
+        } else if (g->finished) {
             a->sel = a->cur + 1 < a->nlev ? a->cur + 1 : a->cur;
             go_menu(a);
         }
@@ -247,7 +334,8 @@ static void draw_title_screen(const App *a) {
     }
     if (m && m->subtitle && m->subtitle[0]) text_center(142, 1, m->subtitle, 0xFFFFFF, 0x203060);
     if (((int)(a->t * 2.0f)) % 2 == 0) text_center(168, 2, "APPUYEZ SUR START", 0xFFFFFF, 0x203060);
-    text_center(214, 1, "SELECT: CREDITS", 0xFFFFFF, 0x203060);
+    { char hint[32]; hint[0] = 0; cat(hint, sizeof hint, PS_RESET_NAME); cat(hint, sizeof hint, ": CREDITS");
+      text_center(214, 1, hint, 0xFFFFFF, 0x203060); }
     text_center(228, 1, "HOMEBREW PLATFORMER STUDIO", 0xDDEEFF, 0xFFFFFFFF);
 }
 
@@ -297,6 +385,10 @@ static void draw_menu(const App *a) {
         num[q++] = (char)('0' + (i + 1) % 10); num[q] = 0;
         text_draw(x + (TW - text_width(num, 3)) / 2 + 2, y + 12, 3, num, 0x203060);
         text_draw(x + (TW - text_width(num, 3)) / 2, y + 10, 3, num, 0xFFFFFF);
+        if (a->best[i] > 0) {
+            char bt[16]; fmt_time(bt, a->best[i]);
+            text_draw(x + (TW - text_width(bt, 1)) / 2, y + TH - 11, 1, bt, 0xFFFFFF);
+        }
         if (a->done[i]) { gfx_rect(x + TW - 17, y + 5, 12, 12, 0x805A00); gfx_rect(x + TW - 16, y + 6, 10, 10, 0xFFD21E); gfx_rect(x + TW - 13, y + 9, 4, 4, 0xFFF2A0); }
     }
     char foot[32]; int f = 0;
@@ -308,8 +400,51 @@ static void draw_menu(const App *a) {
     text_draw(GFX_W - 8 - text_width("A: JOUER  B: RETOUR", 1), 230, 1, "A: JOUER  B: RETOUR", 0xFFFFFF);
 }
 
+/* Surcouche du jeu : chrono, écran de victoire, menu pause */
+static void panel(int x, int y, int w, int h) {
+    gfx_rect(x, y, w, h, 0x102040);
+    gfx_rect(x, y, w, 3, 0xFFE24A); gfx_rect(x, y + h - 3, w, 3, 0xFFE24A);
+    gfx_rect(x, y, 3, h, 0xFFE24A); gfx_rect(x + w - 3, y, 3, h, 0xFFE24A);
+}
+
+static void draw_play_overlay(const App *a) {
+    const Game *g = &a->game;
+    char t[24]; fmt_time(t, g->time);
+    int tw = text_width(t, 1);
+    text_draw(GFX_W - 8 - tw + 1, 7, 1, t, 0x203060);
+    text_draw(GFX_W - 8 - tw, 6, 1, t, 0xFFFFFF);
+    if (g->state == 1) {
+        panel(90, 60, 220, 104);
+        text_center(70, 2, "NIVEAU TERMINE", 0xFFE24A, 0x402000);
+        char l[40]; l[0] = 0; cat(l, sizeof l, "TEMPS "); cat(l, sizeof l, t);
+        text_center(100, 1, l, 0xFFFFFF, 0x203060);
+        if (a->newRecord) text_center(120, 2, "NOUVEAU RECORD!", 0x60FF80, 0x103020);
+        else if (a->best[a->cur] > 0) {
+            char b[16]; fmt_time(b, a->best[a->cur]); l[0] = 0; cat(l, sizeof l, "RECORD "); cat(l, sizeof l, b);
+            text_center(122, 1, l, 0xBBD0FF, 0xFFFFFFFF);
+        }
+        text_center(146, 1, "START: CONTINUER", 0xBBD0FF, 0xFFFFFFFF);
+    }
+    if (a->paused) {
+        panel(100, 62, 200, 112);
+        text_center(70, 2, "PAUSE", 0xFFE24A, 0x402000);
+        static const char *names[3] = { "REPRENDRE", "RECOMMENCER", "MENU" };
+        int items = a->direct ? 2 : 3;
+        for (int i = 0; i < items; i++) {
+            bool on = i == a->pauseSel;
+            if (on) gfx_rect(110, 98 + i * 24, 180, 20, 0x2F6FDB);
+            text_center(104 + i * 24, 1, names[i], on ? 0xFFFFFF : 0xBBD0FF, 0xFFFFFFFF);
+        }
+    }
+}
+
 void app_render(App *a) {
-    if (a->screen == 2) { game_render(&a->game); return; }
+    if (a->screen == 2) {
+        game_draw(&a->game);
+        draw_play_overlay(a);
+        gfx_end();
+        return;
+    }
     uint32_t sky = a->nlev > 0 ? t_sky[a->screen == 1 ? a->sel : 0] : 0x7EC8F0;
     gfx_begin(sky, v3(0, 0, 0), v3(0, 0, -1), 60.0f);
     background(a, sky);
