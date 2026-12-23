@@ -115,10 +115,13 @@ typedef struct {
     float yaw;           /* orientation visuelle */
     float coyote;
     int airJumps;        /* sauts en l'air restants (double saut) */
+    float walk;          /* phase de l'animation de marche */
     bool cutOk;          /* l'élan vient d'un saut : relâcher le bouton le raccourcit (pas pour ressorts / rebonds) */
 } Player;
 
 typedef struct { Vec3 pos; bool alive; } EnemyState;
+#define PS_MAX_PARTS 40
+typedef struct { Vec3 pos, vel; float life, max, size; uint32_t color; } Particle;     /* petit cube d'effet */
 
 typedef struct {
     const SceneData *sc;
@@ -127,6 +130,9 @@ typedef struct {
     int coins;
     bool coinGot[PS_MAX_COINS];
     EnemyState en[PS_MAX_ENEMIES];
+    Particle pt[PS_MAX_PARTS];
+    unsigned rng;
+    float landVy, confettiT;
     Vec3 mpos[PS_MAX_MOVERS];   /* position courante des plateformes mobiles */
     int state;           /* 0 = jeu, 1 = niveau gagné */
     bool finished;       /* vrai 2,5 s après la victoire : l'appli peut changer d'écran */

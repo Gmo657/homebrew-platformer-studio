@@ -167,13 +167,58 @@ static void move_y(Game *g, float delta) {
     }
 }
 
+
+/* ---------- effets : particules, ombre, animation ---------- */
+static float rnd(Game *g) { g->rng = g->rng * 1664525u + 1013904223u; return (float)((g->rng >> 8) & 0xFFFF) / 65535.0f; }
+
+static void burst(Game *g, Vec3 pos, int n, uint32_t color, float speed, float up) {
+    for (int k = 0; k < n; k++) {
+        int slot = -1; float low = 1e9f;
+        for (int i = 0; i < PS_MAX_PARTS; i++) if (g->pt[i].life < low) { low = g->pt[i].life; slot = i; }
+        if (slot < 0 || low > 0.0f) return;                                  /* tableau plein : on n'écrase pas */
+        Particle *q = &g->pt[slot];
+        float a = rnd(g) * 6.2832f, s = speed * (0.4f + rnd(g) * 0.6f);
+        q->pos = pos; q->vel = v3(cosf(a) * s, up * (0.5f + rnd(g)), sinf(a) * s);
+        q->max = q->life = 0.35f + rnd(g) * 0.35f; q->size = 0.10f + rnd(g) * 0.10f; q->color = color;
+    }
+}
+
+static void update_particles(Game *g, float dt) {
+    for (int i = 0; i < PS_MAX_PARTS; i++) {
+        Particle *q = &g->pt[i];
+        if (q->life <= 0.0f) continue;
+        q->life -= dt;
+        q->vel.y -= 14.0f * dt;
+        q->pos = v3add(q->pos, v3mul(q->vel, dt));
+    }
+}
+
+/* Hauteur du sol sous le joueur (pour l'ombre) ; retourne false si rien dessous */
+static bool ground_below(Game *g, float *out) {
+    const Player *p = &g->p; float best = -1e9f; bool found = false;
+    for (int i = 0; i < solid_count(g); i++) {
+        SceneBox b = solid(g, i);
+        float top = b.pos.y + b.size.y * 0.5f;
+        if (top > p->pos.y + 0.15f || top <= best) continue;
+        if (fabsf(p->pos.x - b.pos.x) <= b.size.x * 0.5f && fabsf(p->pos.z - b.pos.z) <= b.size.z * 0.5f) { best = top; found = true; }
+    }
+    *out = best; return found;
+}
+
 void game_update(Game *g, const Input *in, float dt) {
     const SceneData *sc = g->sc;
     Player *p = &g->p;
     g->t += dt;
 
+    update_particles(g, dt);
     if (g->state == 1) {                       /* niveau gagné : on repart après 2,5 s */
         g->stateT += dt;
+        g->confettiT -= dt;                    /* confettis autour du drapeau */
+        if (g->confettiT <= 0.0f && g->stateT < 1.8f && sc->hasGoal) {
+            g->confettiT = 0.12f;
+            static const uint32_t cc[4] = { 0xFFD21E, 0x30C050, 0x3060E0, 0xE04040 };
+            burst(g, v3(sc->goal.x, sc->goal.y + 3.0f, sc->goal.z), 3, cc[(int)(rnd(g) * 3.99f)], 3.0f, 7.0f);
+        }
         update_camera(g, in, dt, false);
         if (g->stateT > 2.5f) g->finished = true;
         return;
@@ -211,8 +256,8 @@ void game_update(Game *g, const Input *in, float dt) {
     if (p->onGround) p->airJumps = 1;
     p->coyote = p->onGround ? 0.1f : p->coyote - dt;
     if (in->jumpPressed) {
-        if (p->coyote > 0) { p->vel.y = JUMP_SPEED; p->coyote = 0; p->onGround = false; p->cutOk = true; audio_play(SFX_JUMP); }
-        else if (p->airJumps > 0) { p->vel.y = JUMP_SPEED * 0.88f; p->airJumps--; p->cutOk = true; audio_play(SFX_DJUMP); }
+        if (p->coyote > 0) { burst(g, p->pos, 4, 0xE8E8E0, 1.6f, 1.5f); p->vel.y = JUMP_SPEED; p->coyote = 0; p->onGround = false; p->cutOk = true; audio_play(SFX_JUMP); }
+        else if (p->airJumps > 0) { burst(g, p->pos, 6, 0xBFE8FF, 2.0f, 0.5f); p->vel.y = JUMP_SPEED * 0.88f; p->airJumps--; p->cutOk = true; audio_play(SFX_DJUMP); }
     }
     if (p->cutOk && !in->jump && p->vel.y > 4.5f) p->vel.y = 4.5f;
     p->vel.y += GRAVITY * dt;
@@ -220,7 +265,11 @@ void game_update(Game *g, const Input *in, float dt) {
 
     move_axis(g, 0, p->vel.x * dt);
     move_axis(g, 2, p->vel.z * dt);
+    bool wasGround = p->onGround; float vyBefore = p->vel.y;
     move_y(g, p->vel.y * dt);
+    if (!wasGround && p->onGround && vyBefore < -6.0f) burst(g, p->pos, 7, 0xE8E8E0, 2.4f, 1.2f);     /* poussière à l'atterrissage */
+    { float spd = sqrtf(p->vel.x * p->vel.x + p->vel.z * p->vel.z);                                   /* animation de marche */
+      if (p->onGround && spd > 0.5f) p->walk += spd * dt * 1.7f; else if (!p->onGround) p->walk += dt * 2.0f; else p->walk *= 0.8f; }
 
     if (p->pos.y < -25.0f) { g->deaths++; audio_play(SFX_DEATH); respawn(g); }
 
@@ -228,7 +277,7 @@ void game_update(Game *g, const Input *in, float dt) {
     for (int i = 0; i < sc->nsprings && i < PS_MAX_SPRINGS; i++) {
         SceneBox sb = { v3(sc->springs[i].pos.x, sc->springs[i].pos.y + 0.15f, sc->springs[i].pos.z), v3(0.9f, 0.3f, 0.9f), 0 };
         if (overlap_box(p->pos, &sb) && p->vel.y <= 0.5f) {
-            p->vel.y = SPRING_SPEED; p->onGround = false; p->airJumps = 1; p->coyote = 0; p->cutOk = false; audio_play(SFX_SPRING);
+            burst(g, p->pos, 6, 0xFFA040, 2.2f, 2.0f); p->vel.y = SPRING_SPEED; p->onGround = false; p->airJumps = 1; p->coyote = 0; p->cutOk = false; audio_play(SFX_SPRING);
         }
     }
 
@@ -242,7 +291,7 @@ void game_update(Game *g, const Input *in, float dt) {
     for (int i = 0; i < sc->ncoins && i < PS_MAX_COINS; i++) {
         if (g->coinGot[i]) continue;
         Vec3 d = v3sub(sc->coins[i].pos, center);
-        if (v3dot(d, d) < 1.0f) { g->coinGot[i] = true; g->coins++; audio_play(SFX_COIN); }
+        if (v3dot(d, d) < 1.0f) { g->coinGot[i] = true; g->coins++; audio_play(SFX_COIN); burst(g, sc->coins[i].pos, 8, 0xFFE55C, 3.0f, 3.5f); }
     }
 
     /* Checkpoints */
@@ -264,7 +313,7 @@ void game_update(Game *g, const Input *in, float dt) {
                     sc->enemies[i].pos.z + s * sc->enemies[i].range.z);
         SceneBox eb = { v3(e->pos.x, e->pos.y + 0.45f, e->pos.z), v3(0.9f, 0.9f, 0.9f), 0 };
         if (overlap_box(p->pos, &eb)) {
-            if (p->vel.y < 0 && p->pos.y > e->pos.y + 0.5f) { e->alive = false; p->vel.y = 9.0f; p->airJumps = 1; p->cutOk = false; audio_play(SFX_STOMP); }
+            if (p->vel.y < 0 && p->pos.y > e->pos.y + 0.5f) { e->alive = false; burst(g, v3(e->pos.x, e->pos.y + 0.5f, e->pos.z), 10, 0xE05050, 3.5f, 4.0f); p->vel.y = 9.0f; p->airJumps = 1; p->cutOk = false; audio_play(SFX_STOMP); }
             else { g->deaths++; audio_play(SFX_DEATH); respawn(g); }
         }
     }
@@ -324,14 +373,40 @@ void game_draw(Game *g) {
         gfx_draw_box(v3(gl.x + 0.55f, gl.y + 2.6f, gl.z), v3(0.9f, 0.6f, 0.06f), 0x30C050);
     }
 
-    /* Joueur : personnage importé, sinon blocs (corps, tête, "nez" indiquant la direction) */
+    /* Ombre ronde (carrée ici) sous le joueur : repère de hauteur indispensable en 3D */
+    { float gy;
+      if (ground_below(g, &gy)) {
+          float h = p->pos.y - gy; if (h < 0) h = 0;
+          float sz = 0.95f - (h > 6.0f ? 6.0f : h) * 0.09f;
+          gfx_draw_box(v3(p->pos.x, gy + 0.03f, p->pos.z), v3(sz, 0.02f, sz), 0x25301F);
+      } }
+
+    /* Joueur : personnage importé, sinon blocs animés (jambes, bras, tête, "nez" indiquant la direction) */
     if (sc->character && sc->character->ntris > 0) {
         gfx_draw_mesh(sc->character, p->pos, p->yaw);
     } else {
-        gfx_draw_box(v3(p->pos.x, p->pos.y + 0.55f, p->pos.z), v3(0.8f, 1.1f, 0.8f), 0x2F6FDB);
-        gfx_draw_box(v3(p->pos.x, p->pos.y + 1.3f, p->pos.z), v3(0.6f, 0.6f, 0.6f), 0xF2C29B);
-        gfx_draw_box(v3(p->pos.x + sinf(p->yaw) * 0.38f, p->pos.y + 1.3f, p->pos.z - cosf(p->yaw) * 0.38f),
-                     v3(0.2f, 0.2f, 0.2f), 0xD04030);
+        float sy = sinf(p->yaw), cy = cosf(p->yaw);               /* avant = (sy, -cy), droite = (cy, sy) */
+        float sw = sinf(p->walk), bob = p->onGround ? fabsf(sw) * 0.05f : 0.0f;
+        float air = p->onGround ? 0.0f : 1.0f;
+        float lsw = p->onGround ? sw * 0.28f : 0.22f * air, asw = p->onGround ? -sw * 0.25f : -0.18f;
+        Vec3 P = p->pos;
+        #define PART(a_rx, a_fw, a_h, a_sx, a_sy, a_sz, a_col) gfx_draw_box(v3(P.x + cy * (a_rx) + sy * (a_fw), P.y + (a_h) + bob, P.z + sy * (a_rx) - cy * (a_fw)), v3(a_sx, a_sy, a_sz), a_col)
+        PART(-0.2f,  lsw, 0.22f, 0.3f, 0.44f, 0.3f, 0x24408F);     /* jambes */
+        PART( 0.2f, -lsw, 0.22f, 0.3f, 0.44f, 0.3f, 0x24408F);
+        PART(0.0f, 0.0f, 0.78f, 0.8f, 0.68f, 0.7f, 0x2F6FDB);       /* torse */
+        PART(-0.52f,  asw, 0.78f, 0.2f, 0.6f, 0.22f, 0x2F6FDB);    /* bras */
+        PART( 0.52f, -asw, 0.78f, 0.2f, 0.6f, 0.22f, 0x2F6FDB);
+        PART(0.0f, 0.0f, 1.42f, 0.6f, 0.6f, 0.6f, 0xF2C29B);        /* tête */
+        PART(0.0f, 0.38f, 1.42f, 0.2f, 0.2f, 0.2f, 0xD04030);       /* nez */
+        #undef PART
+    }
+
+    /* Particules */
+    for (int i = 0; i < PS_MAX_PARTS; i++) {
+        const Particle *q = &g->pt[i];
+        if (q->life <= 0.0f) continue;
+        float k = q->life / q->max, s2 = q->size * (0.4f + 0.6f * k);
+        gfx_draw_box(q->pos, v3(s2, s2, s2), q->color);
     }
 
     /* HUD sans police : une pastille par pièce (pleine = récupérée) */
