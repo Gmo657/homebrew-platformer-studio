@@ -9,7 +9,7 @@ TARGET  := boot
 BUILD   := build/wii
 
 MACHDEP := -DGEKKO -mrvl -mcpu=750 -meabi -mhard-float
-CFLAGS  := -g -O3 -Wall -ffunction-sections -fomit-frame-pointer -std=gnu11 $(MACHDEP) -Iinclude -I$(LIBOGC_INC)
+CFLAGS  := -g -O3 -Wall -ffunction-sections -fomit-frame-pointer -std=gnu11 $(MACHDEP) -DPS_SAVE_DIR='"sd:/"' -DPS_RESET_NAME='"1"' -Iinclude -I$(LIBOGC_INC)
 LDFLAGS := -g $(MACHDEP) -Wl,-Map,$(BUILD)/$(TARGET).map
 LIBS    := -L$(LIBOGC_LIB) -lasnd -lwiiuse -lbte -logc -lm
 

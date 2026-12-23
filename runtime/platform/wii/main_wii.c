@@ -5,6 +5,7 @@
  *   HOME / START = quitter vers le Homebrew Channel.
  * NON TESTÉ sur console : à valider avec devkitPro / Dolphin. */
 #include <gccore.h>
+#include <ogc/lwp_watchdog.h>   /* gettime(), ticks_to_microsecs() (plus inclus par gccore.h dans libogc récent) */
 #include <wiiuse/wpad.h>
 #include <stdlib.h>
 #include <string.h>

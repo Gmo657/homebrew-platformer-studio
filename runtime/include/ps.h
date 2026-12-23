@@ -130,6 +130,7 @@ typedef struct {
     Vec3 mpos[PS_MAX_MOVERS];   /* position courante des plateformes mobiles */
     int state;           /* 0 = jeu, 1 = niveau gagné */
     bool finished;       /* vrai 2,5 s après la victoire : l'appli peut changer d'écran */
+    float time;          /* temps de jeu du niveau (s), arrêté à la victoire */
     float stateT;
     int deaths;
     Vec3 respawnPos;     /* dernier checkpoint */
@@ -141,7 +142,8 @@ typedef struct {
 
 void game_init(Game *g, const SceneData *sc);
 void game_update(Game *g, const Input *in, float dt);
-void game_render(Game *g);   /* dessine via l'API gfx_* ci-dessous */
+void game_draw(Game *g);     /* scène + HUD, SANS gfx_end (l'appli ajoute ses surcouches) */
+void game_render(Game *g);   /* game_draw + gfx_end */   /* dessine via l'API gfx_* ci-dessous */
 
 /* ---------- Couche graphique (un backend par plateforme) ----------
  *  gfx_soft.c    : rasteriseur logiciel (PC, Web, Wii U prototype)
@@ -192,6 +194,9 @@ typedef struct {
     int sel, cur, nlev;
     bool done[PS_MAX_LEVELS];
     bool direct;                 /* éditeur : jeu direct dans un niveau, sans menu */
+    bool paused; int pauseSel;   /* menu pause (écran 2) */
+    bool winSaved, newRecord;    /* victoire déjà enregistrée / nouveau meilleur temps */
+    float best[PS_MAX_LEVELS];   /* meilleurs temps en secondes, 0 = aucun */
     bool quit;
     float ax, ay;                /* axes précédents (fronts du menu) */
     const SceneData *sc;

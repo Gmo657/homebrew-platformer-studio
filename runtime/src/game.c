@@ -179,6 +179,7 @@ void game_update(Game *g, const Input *in, float dt) {
         return;
     }
     if (in->reset) respawn(g);
+    g->time += dt;
 
     /* Plateformes mobiles : on emporte le joueur s'il se tient dessus */
     for (int m = 0; m < n_movers(g); m++) {
@@ -277,7 +278,7 @@ void game_update(Game *g, const Input *in, float dt) {
     update_camera(g, in, dt, false);
 }
 
-void game_render(Game *g) {
+void game_draw(Game *g) {
     const SceneData *sc = g->sc;
     Player *p = &g->p;
 
@@ -341,5 +342,9 @@ void game_render(Game *g) {
         gfx_rect(0, 0, GFX_W, b, 0x30E060); gfx_rect(0, GFX_H - b, GFX_W, b, 0x30E060);
         gfx_rect(0, 0, b, GFX_H, 0x30E060); gfx_rect(GFX_W - b, 0, b, GFX_H, 0x30E060);
     }
+}
+
+void game_render(Game *g) {
+    game_draw(g);
     gfx_end();
 }

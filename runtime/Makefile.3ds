@@ -17,7 +17,7 @@ CTRULIB := $(DEVKITPRO)/libctru
 
 ARCH    := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
 CFLAGS  := -g -Wall -O3 -mword-relocations -ffunction-sections -fomit-frame-pointer -std=gnu11 $(ARCH) \
-           -D__3DS__ -Iinclude -I$(CTRULIB)/include
+           -D__3DS__ -DPS_SAVE_DIR='"sdmc:/3ds/"' -Iinclude -I$(CTRULIB)/include
 LDFLAGS := -specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(BUILD)/$(TARGET).map
 ifeq ($(SOFT),1)
 LIBS    := -L$(CTRULIB)/lib -lctru -lm

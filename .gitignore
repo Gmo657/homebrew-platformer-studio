@@ -9,3 +9,4 @@ runtime/ps_host_text
 runtime/generated/
 projects/*/dist/
 .DS_Store
+*.sav
