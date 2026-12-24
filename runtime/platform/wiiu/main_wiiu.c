@@ -8,7 +8,13 @@
 #include <coreinit/memdefaultheap.h>
 #include <coreinit/time.h>
 #include <coreinit/cache.h>
-#include <whb/proc.h>
+#include <coreinit/core.h>
+#include <coreinit/exit.h>
+#include <coreinit/foreground.h>
+#include <coreinit/title.h>
+#include <coreinit/systeminfo.h>
+#include <proc_ui/procui.h>
+#include <sysapp/launch.h>
 #include <vpad/input.h>
 #include <string.h>
 #include "ps.h"
@@ -72,10 +78,40 @@ static void present(OSScreenID id, void *buf, size_t size, int pitch, int scale,
     OSScreenFlipBuffersEx(id);
 }
 
+/* Boucle ProcUI locale (équivalent de WHBProc* de libwhb, qui n'existe pas dans toutes les installations de WUT). */
+#define HBL_TITLE_ID (0x0005000013374842ULL)
+static uint32_t s_mainCore;
+static bool s_running, s_fromHBL;
+static uint32_t proc_save_cb(void *c) { (void)c; OSSavesDone_ReadyToRelease(); return 0; }
+static uint32_t proc_home_denied(void *c) { (void)c; if (s_fromHBL) s_running = false; return 0; }
+static void proc_init(void) {
+    uint64_t id = OSGetTitleID();
+    if (id == HBL_TITLE_ID || id == 0x000500101004A000ULL || id == 0x000500101004A100ULL || id == 0x000500101004A200ULL) {
+        OSEnableHomeButtonMenu(false);                 /* doit précéder ProcUIInitEx ; le bouton HOME sert alors à quitter */
+        s_fromHBL = true;
+    }
+    s_mainCore = OSGetCoreId();
+    s_running = true;
+    ProcUIInitEx(&proc_save_cb, NULL);
+    if (s_fromHBL) ProcUIRegisterCallback(PROCUI_CALLBACK_HOME_BUTTON_DENIED, &proc_home_denied, NULL, 100);
+}
+static bool proc_running(void) {
+    if (s_mainCore != OSGetCoreId()) { ProcUISubProcessMessages(true); return s_running; }
+    ProcUIStatus st = ProcUIProcessMessages(true);
+    if (st == PROCUI_STATUS_EXITING) s_running = false;
+    else if (st == PROCUI_STATUS_RELEASE_FOREGROUND) ProcUIDrawDoneRelease();
+    if (!s_running) ProcUIShutdown();
+    return s_running;
+}
+static void proc_shutdown(void) {
+    s_running = false;
+    if (s_fromHBL) SYSRelaunchTitle(0, NULL);
+}
+
 static float dz(float v) { return (v > -0.12f && v < 0.12f) ? 0.0f : v; }
 
 int main(void) {
-    WHBProcInit();
+    proc_init();
     OSScreenInit();
     size_t tvSize = OSScreenGetBufferSizeEx(SCREEN_TV);
     size_t drcSize = OSScreenGetBufferSizeEx(SCREEN_DRC);
@@ -96,7 +132,7 @@ int main(void) {
     OSTime last = OSGetTime();
     bool wasTouched = false;
 
-    while (WHBProcIsRunning() && !app.quit) {
+    while (proc_running() && !app.quit) {
         VPADStatus st; VPADReadError err;
         VPADRead(VPAD_CHAN_0, &st, 1, &err);
         Input in;
@@ -138,6 +174,6 @@ int main(void) {
     MEMFreeToDefaultHeap(tvBuf);
     MEMFreeToDefaultHeap(drcBuf);
     OSScreenShutdown();
-    WHBProcShutdown();
+    proc_shutdown();
     return 0;
 }
