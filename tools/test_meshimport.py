@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test automatique de l'import de personnages (OBJ, STL, PLY, GLB) et de la simplification."""
+"""Test de l'import de personnages (OBJ, STL, PLY, GLB, textures PNG/JPG) et de la simplification."""
 import sys, math, struct, json, base64
 import os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
 import export as ex, meshimport as mi
@@ -47,3 +47,64 @@ print(mi.convert([("x.fbx",b"abc")])[2])
 print(mi.convert([("x.stl",b"abc")])[2])
 # petit OBJ non simplifié
 t,note=ex.obj_to_tris("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"); print("petit",len(t),note)
+
+# ---- textures (PNG/JPG) cuites en couleurs
+import zlib
+def png(w,h,fn):
+    raw=b"".join(b"\0"+b"".join(bytes(fn(x,y)) for x in range(w)) for y in range(h))
+    def ck(t,d): return struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff)
+    return b"\x89PNG\r\n\x1a\n"+ck(b"IHDR",struct.pack(">IIBBBBB",w,h,8,2,0,0,0))+ck(b"IDAT",zlib.compress(raw))+ck(b"IEND",b"")
+# moitié haute rouge, moitié basse bleue, avec une bande verte à gauche
+tex=png(64,64,lambda x,y:(0,200,0) if x<8 else ((220,0,0) if y<32 else (0,0,220)))
+quad="mtllib q.mtl\nv -1 0 0\nv 1 0 0\nv 1 2 0\nv -1 2 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nusemtl m\nf 1/1 2/2 3/3\nf 1/1 3/3 4/4\n"
+mtl="newmtl m\nKd 1 1 1\nmap_Kd C:\\textures\\tex.png\n"
+def check_quad(label):
+    o,m,e=mi.convert([("q.obj",quad.encode()),("q.mtl",mtl.encode()),("tex.png",tex)])
+    assert e is None and m is None, (label,e)
+    t,note=ex.obj_to_tris(o,"")
+    assert 4<len(t)<=ex.MAX_TRIS, (label,len(t))
+    up=[c for tri in t for c in [tri[1]]]
+    red=sum(1 for c in up if (c>>16)&255>150 and c&255<60)
+    blue=sum(1 for c in up if c&255>150 and (c>>16)&255<60)
+    green=sum(1 for c in up if (c>>8)&255>120 and (c>>16)&255<60 and c&255<60)
+    assert red and blue and green, (label,red,blue,green)
+    # orientation : les triangles rouges sont en haut (y moyen > 1), les bleus en bas
+    print("texture OBJ",label,"->",len(t),"tris rouge/bleu/vert",red,blue,green)
+check_quad("avec Pillow ou interne")
+real=sys.modules.get("PIL")
+sys.modules["PIL"]=None            # force le décodeur PNG de la bibliothèque standard
+check_quad("décodeur PNG interne")
+e=mi.convert([("q.obj",quad.encode()),("q.mtl",mtl.encode()),("x.jpg",b"\xff\xd8\xff\xe0abc")])[2]
+print("JPG sans Pillow :",e); assert e and "PNG" in e
+sys.modules.pop("PIL",None)
+if real is not None: sys.modules["PIL"]=real
+e=mi.convert([("q.obj",quad.encode()),("q.mtl",mtl.encode())])[2]
+print("texture manquante :",e); assert e and "tex.png" in e
+try:
+    from PIL import Image
+    import io
+    im=Image.new("RGB",(64,64)); im.putdata([(0,200,0) if x<8 else ((220,0,0) if y<32 else (0,0,220)) for y in range(64) for x in range(64)])
+    bio=io.BytesIO(); im.save(bio,"JPEG",quality=95)
+    o,m,e=mi.convert([("q.obj",quad.encode()),("q.mtl",mtl.replace("tex.png","tex.jpg").encode()),("tex.jpg",bio.getvalue())])
+    assert e is None; print("texture JPG OK",len(ex.obj_to_tris(o,"")[0]),"tris")
+except ImportError:
+    print("Pillow absent : test JPG ignoré")
+# glTF avec texture intégrée (GLB)
+pos=struct.pack("<12f",-1,0,0,1,0,0,1,2,0,-1,2,0); uv=struct.pack("<8f",0,1,1,1,1,0,0,0); ix=struct.pack("<6H",0,1,2,0,2,3)
+b2=pos+uv+ix; b2+=b"\0"*((4-len(b2)%4)%4); tex_off=len(b2); b2+=tex; b2+=b"\0"*((4-len(b2)%4)%4)
+d2={"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+ "meshes":[{"primitives":[{"attributes":{"POSITION":0,"TEXCOORD_0":1},"indices":2,"material":0}]}],
+ "materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}],
+ "textures":[{"source":0}],"images":[{"bufferView":3,"mimeType":"image/png"}],
+ "buffers":[{"byteLength":len(b2)}],
+ "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":len(pos)},{"buffer":0,"byteOffset":len(pos),"byteLength":len(uv)},
+                {"buffer":0,"byteOffset":len(pos)+len(uv),"byteLength":len(ix)},{"buffer":0,"byteOffset":tex_off,"byteLength":len(tex)}],
+ "accessors":[{"bufferView":0,"componentType":5126,"count":4,"type":"VEC3"},{"bufferView":1,"componentType":5126,"count":4,"type":"VEC2"},
+              {"bufferView":2,"componentType":5123,"count":6,"type":"SCALAR"}]}
+j=json.dumps(d2).encode(); j+=b" "*((4-len(j)%4)%4)
+glb2=b"glTF"+struct.pack("<II",2,12+8+len(j)+8+len(b2))+struct.pack("<II",len(j),0x4E4F534A)+j+struct.pack("<II",len(b2),0x004E4942)+b2
+o,m,e=mi.convert([("t.glb",glb2)]); assert e is None,e
+t,_=ex.obj_to_tris(o,"")
+red=sum(1 for tri in t if (tri[1]>>16)&255>150 and tri[1]&255<60); blue=sum(1 for tri in t if tri[1]&255>150 and (tri[1]>>16)&255<60)
+print("texture GLB ->",len(t),"tris rouge/bleu",red,blue); assert red and blue and 4<len(t)<=ex.MAX_TRIS
+print("TEXTURES OK")
