@@ -49,7 +49,7 @@ EXPORT("ps_clip_alloc") int16_t *ps_clip_alloc(int slot, int n, int rate) {
 
 EXPORT("ps_frame") void ps_frame(float dt) {
     if (!loaded) return;
-    Input in;
+    Input in; memset(&in, 0, sizeof in);          /* tous les champs (ui, ...) à zéro : sinon du bruit déclenche un bouton tactile */
     in.lx = inbuf[0]; in.ly = inbuf[1]; in.rx = inbuf[2]; in.ry = inbuf[3];
     in.dyaw = inbuf[4]; in.dpitch = inbuf[5]; in.dzoom = inbuf[6];
     in.jump = inbuf[7] != 0; in.jumpPressed = inbuf[8] != 0; in.reset = inbuf[9] != 0;
