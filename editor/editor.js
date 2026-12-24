@@ -402,16 +402,31 @@ async function loadCharMesh() {
 const readText = (file) => new Promise((res) => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsText(file); });
 const readUrl = (file) => new Promise((res) => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(file); });
 const readB64 = (file) => new Promise((res) => { const f = new FileReader(); f.onload = () => res(String(f.result).split(",")[1] || ""); f.readAsDataURL(file); });
+const IMG_RE = /\.(png|jpe?g|bmp|gif|webp|tga)$/i;
+async function textureToPng(file) {                  // JPG/WebP/... -> PNG réduit (256 px max) : lisible par l'import sans bibliothèque
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 256 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = "high"; g.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+    return blob ? await readB64(blob) : null;
+  } catch (e) { return null; }
+}
 async function importCharacter(files) {
   const list = [];
-  for (const f of files) list.push({ name: f.name, data: await readB64(f) });
+  for (const f of files) {
+    let data = null;
+    if (IMG_RE.test(f.name)) data = await textureToPng(f);      // le nom reste celui référencé par le .mtl / glTF
+    list.push({ name: f.name, data: data || await readB64(f) });
+  }
   if (!list.length) return;
   log("… import du personnage (" + list.map((f) => f.name).join(", ") + ")");
   let r;
   try { r = await api("character", { files: list }); } catch (err) { log("✘ Import impossible : " + err); return; }
   if (!r.ok) { log("✘ " + r.error); return; }
   readSettings(); await api("scene?level=" + curLevel, scene); await loadCharMesh();
-  log(`✔ Personnage importé (${r.tris} triangles). ` + (r.note ? r.note + " " : "") + "Couleurs : matériaux (.mtl / glTF) ou couleurs de sommets ; les textures ne sont pas gérées. Réglez « Face avant vers » si le modèle regarde du mauvais côté.");
+  log(`✔ Personnage importé (${r.tris} triangles). ` + (r.note ? r.note + " " : "") + "Couleurs : textures (PNG/JPG, cuites en couleurs), matériaux ou couleurs de sommets. Réglez « Face avant vers » si le modèle regarde du mauvais côté.");
 }
 function drawCover(c, img, w, h) {
   const k = Math.max(w / img.width, h / img.height), dw = img.width * k, dh = img.height * k;
