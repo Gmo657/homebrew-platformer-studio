@@ -432,15 +432,29 @@ function drawCover(c, img, w, h) {
   const k = Math.max(w / img.width, h / img.height), dw = img.width * k, dh = img.height * k;
   c.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
 }
-function defaultArt(c, w, h, title, withText) {                  // icône / bannière générée : ciel, sol, petit héros
-  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, scene.sky || "#7EC8F0"); g.addColorStop(1, "#d9f0ff");
+function defaultArt(c, w, h, title, withText) {                  // icône / bannière générée : ciel, soleil, collines, plateforme, pièce, héros
+  const R = (x, y, ww, hh, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(ww)), Math.max(1, Math.round(hh))); };
+  const E = (x, y, rx, ry, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill(); };
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, scene.sky || "#4FA3EA"); g.addColorStop(1, "#dff3ff");
   c.fillStyle = g; c.fillRect(0, 0, w, h);
-  c.fillStyle = "#5DB04A"; c.fillRect(0, h * 0.78, w, h * 0.22); c.fillStyle = "#3f8a35"; c.fillRect(0, h * 0.78, w, Math.max(1, h * 0.03));
-  const u = Math.min(w, h * 1.6) / 10, hx = w * (withText ? 0.2 : 0.5) - u * 0.6, hy = h * 0.78;
-  c.fillStyle = "#D9A44A"; c.fillRect(w * (withText ? 0.78 : 0.7), hy - u * 1.2, u * 2.2, u * 1.2);
-  c.fillStyle = "#2F6FDB"; c.fillRect(hx, hy - u * 1.9, u * 1.2, u * 1.4);
-  c.fillStyle = "#F2C29B"; c.fillRect(hx + u * 0.15, hy - u * 2.8, u * 0.9, u * 0.9);
-  c.fillStyle = "#FFD21E"; c.fillRect(w * 0.55, hy - u * 2.6, u * 0.7, u * 0.7);
+  const u = Math.min(w, h * 1.6) / (withText ? 13 : 10), gy = h * 0.78;
+  E(w * 0.84, h * 0.2, h * 0.17, h * 0.17, "#FFF4B0aa"); E(w * 0.84, h * 0.2, h * 0.1, h * 0.1, "#FFD93B");   // soleil
+  for (const [cx, cy, k] of [[0.3, 0.2, 1], [0.62, 0.12, 0.7]]) {                                           // nuages
+    E(w * cx, h * cy, u * 1.5 * k, u * 0.55 * k, "#ffffffee"); E(w * cx + u * 0.9 * k, h * cy - u * 0.25 * k, u * 0.9 * k, u * 0.5 * k, "#fff"); E(w * cx - u * 0.9 * k, h * cy + u * 0.05, u * 0.8 * k, u * 0.4 * k, "#fff");
+  }
+  E(w * 0.18, gy, w * 0.32, h * 0.2, "#4E9E5A"); E(w * 0.78, gy, w * 0.36, h * 0.26, "#3F8A4B");              // collines
+  R(0, gy, w, h - gy, "#8A5A32"); R(0, gy, w, Math.max(2, h * 0.07), "#6FCB52"); R(0, gy + Math.max(2, h * 0.07), w, Math.max(1, h * 0.025), "#4C9C3A");
+  for (let x = 0; x < w; x += u * 1.6) R(x, gy + h * 0.13, u * 0.8, Math.max(1, h * 0.02), "#6E4524");     // motif de terre
+  const px = w * (withText ? 0.66 : 0.64), py = h * (withText ? 0.52 : 0.5);                               // plateforme flottante
+  R(px, py, u * 3.2, u * 0.45, "#6FCB52"); R(px, py + u * 0.45, u * 3.2, u * 0.7, "#A56B3A");
+  E(px + u * 1.6, py - u * 0.85, u * 0.5, u * 0.55, "#C98E00"); E(px + u * 1.6, py - u * 0.85, u * 0.4, u * 0.46, "#FFD21E"); R(px + u * 1.5, py - u * 1.2, u * 0.12, u * 0.7, "#FFF2A0");   // pièce
+  const hx = w * (withText ? 0.2 : 0.3), hy = gy;                                                          // héros
+  R(hx - u * 0.1, hy - u * 0.7, u * 0.5, u * 0.7, "#23324F"); R(hx + u * 0.65, hy - u * 0.7, u * 0.5, u * 0.7, "#23324F");
+  R(hx - u * 0.1, hy - u * 2.0, u * 1.35, u * 1.4, "#2F6FDB"); R(hx - u * 0.1, hy - u * 1.35, u * 1.35, u * 0.2, "#1E4FA8");
+  R(hx - u * 0.35, hy - u * 1.9, u * 0.3, u * 0.8, "#F2C29B"); R(hx + u * 1.25, hy - u * 1.9, u * 0.3, u * 0.8, "#F2C29B");
+  R(hx + u * 0.0, hy - u * 3.0, u * 1.15, u * 1.05, "#F2C29B"); R(hx + u * 0.65, hy - u * 2.65, u * 0.18, u * 0.28, "#23324F"); R(hx + u * 0.3, hy - u * 2.65, u * 0.18, u * 0.28, "#23324F");
+  R(hx - u * 0.1, hy - u * 3.3, u * 1.35, u * 0.5, "#D8312B"); R(hx + u * 0.4, hy - u * 3.0, u * 1.1, u * 0.2, "#B02320");              // casquette
+  if (withText) { R(w * 0.93, gy - u * 2.6, Math.max(1, u * 0.12), u * 2.6, "#E8E8E8"); R(w * 0.93 + u * 0.12, gy - u * 2.6, u * 0.9, u * 0.6, "#1FA24A"); }   // drapeau
   if (withText && title) {
     let fs = h * 0.2; c.font = `bold ${fs}px system-ui, sans-serif`;
     while (c.measureText(title).width > w * 0.9 && fs > 6) { fs -= 1; c.font = `bold ${fs}px system-ui, sans-serif`; }
@@ -508,11 +522,12 @@ function renderTiles() {
     b.onclick = () => switchLevel(i);
     box.appendChild(b);
   });
-  if (gameInfo.levels.length < 16) {
+  if (gameInfo.levels.length < 64) {
     const a = document.createElement("button"); a.className = "tile add"; a.textContent = "+"; a.title = "Créer un nouveau niveau";
     a.onclick = async () => { if (!(await save())) return; const r = await api("level_add", null); if (r.ok) { curLevel = r.index; await load(); log("Nouveau niveau créé."); } else log("✘ " + r.error); };
     box.appendChild(a);
   }
+  $("#lvCount").textContent = `(${gameInfo.levels.length}/64)`;
   $("#lvLeft").disabled = curLevel === 0; $("#lvRight").disabled = curLevel >= gameInfo.levels.length - 1; $("#lvDel").disabled = gameInfo.levels.length <= 1;
 }
 async function switchLevel(i) { if (i === curLevel) return; if (!(await save())) return; curLevel = i; undoStack.length = redoStack.length = 0; await load(); }
@@ -584,7 +599,7 @@ async function previewSound(slot) {
 }
 function renderSounds() {
   const box = $("#sounds"); box.innerHTML = "";
-  const rows = [[0, "Musique du titre / menu"], [9 + curLevel, `Musique du niveau ${curLevel + 1}`], ...SLOT_FX.map((n, i) => [1 + i, "Effet : " + n])];
+  const rows = [[0, "Musique du titre / menu"], ...(curLevel < 16 ? [[9 + curLevel, `Musique du niveau ${curLevel + 1}`]] : []), ...SLOT_FX.map((n, i) => [1 + i, "Effet : " + n])];
   for (const [slot, label] of rows) {
     const a = gameInfo.audio[slot], d = document.createElement("div"); d.className = "snd";
     d.innerHTML = `<b></b><span><button class="pl" title="Écouter">▶</button> <button class="cl" title="Retirer">✕</button></span><input type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a"><span class="st"></span>`;
@@ -648,3 +663,25 @@ fetch("/api/env").then((r) => r.json()).then((e) => {
   $("#env").innerHTML = e.devkitpro ? `<span class="ok">devkitPro ✔ ${e.arm ? "ARM (3DS) " : ""}${e.ppc ? "PPC (Wii, Wii U)" : ""}</span>` : `<span class="ko">devkitPro introuvable (compilation 3DS / Wii / Wii U indisponible)</span>`;
 });
 bindSettings(); bindGame(); resize(); load();
+
+
+// ---------- panneau de droite : sections repliables (état mémorisé si possible) ----------
+(function foldSections() {
+  let st = {};
+  try { st = JSON.parse(localStorage.getItem("hps_fold") || "{}"); } catch (e) { st = {}; }
+  const apply = (h, closed) => {
+    h.classList.toggle("closed", closed);
+    for (let n = h.nextElementSibling; n && n.tagName !== "H3"; n = n.nextElementSibling) n.classList.toggle("fold", closed);
+  };
+  document.querySelectorAll("aside h3").forEach((h) => {
+    const key = h.textContent.trim();
+    if (key === "Objet") return;                                   // l'inspecteur reste toujours ouvert
+    apply(h, !!st[key]);
+    h.title = "Replier / déplier";
+    h.addEventListener("click", () => {
+      const closed = !h.classList.contains("closed");
+      apply(h, closed); st[key] = closed;
+      try { localStorage.setItem("hps_fold", JSON.stringify(st)); } catch (e) { /* stockage indisponible */ }
+    });
+  });
+})();

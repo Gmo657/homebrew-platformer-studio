@@ -7,7 +7,7 @@ import array, json, os, re, sys, unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_TRIS = 1500
-MAX_LEVELS = 16
+MAX_LEVELS = 64
 CLIP_SLOTS = 25
 MAX_CLIP_SAMPLES = 1000000       # ~60 s à 16 kHz
 MAX_TOTAL_SAMPLES = 2400000      # ~4,8 Mo de sons au total

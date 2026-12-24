@@ -46,6 +46,23 @@ ls "$SAVE"*.sav >/dev/null 2>&1 || fail "fichier de sauvegarde non créé"
 ./ps_host 2 /tmp/m.ppm 0 "" menu | grep -q "niveaux=16" || fail "menu"
 
 cd "$ROOT"
+echo "== plus de 16 niveaux (40 niveaux, pages du menu tactile)"
+rm -rf projects/_big && python3 - <<'PY' || fail "projet 40 niveaux"
+import json, shutil
+src, dst = "projects/demo", "projects/_big"
+shutil.copytree(src, dst)
+g = json.load(open(dst + "/game.json")); base = g["levels"][:]; lv = []
+for i in range(40):
+    fn = "scene.json" if i == 0 else "level%d.json" % (i + 1)
+    shutil.copy(src + "/" + base[i % len(base)], dst + "/" + fn); lv.append(fn)
+g["levels"] = lv; json.dump(g, open(dst + "/game.json", "w"))
+PY
+python3 tools/export.py _big >/dev/null || fail "export 40 niveaux"
+( cd runtime && make -f Makefile.host clean >/dev/null; make -f Makefile.host PS_SAVE_DIR=/tmp/sv_big/ EXTRA=-Werror >/dev/null && mkdir -p /tmp/sv_big && rm -f /tmp/sv_big/*.sav \
+  && ./ps_host 2 /tmp/big.ppm 0 "" menu | grep -q "niveaux=40" && PS_UI=/tmp/ui_big.ppm ./ps_host 2 /tmp/big.ppm 0 "" menu33 >/dev/null ) || fail "menu 40 niveaux"
+rm -rf projects/_big; python3 tools/export.py demo >/dev/null
+( cd runtime && make -f Makefile.host clean >/dev/null; make -f Makefile.host PS_SAVE_DIR="$SAVE" >/dev/null )
+
 echo "== import de personnages"
 python3 tools/make_demo.py >/dev/null || fail "génération de la démo"
 python3 tools/test_meshimport.py >/dev/null || fail "import de personnages"

@@ -36,7 +36,7 @@
 | | |
 |---|---|
 | 🧱 **Éditeur de niveaux 3D** | Plateformes, plateformes mobiles, ressorts, dangers, pièces, ennemis, départ, arrivée, checkpoints. Annuler / rétablir. |
-| 🗂️ **Plusieurs niveaux** | Jusqu'à 16 niveaux par jeu, créés d'un clic sur une tuile, réordonnables. |
+| 🗂️ **Plusieurs niveaux** | Jusqu'à **64 niveaux** par jeu, créés d'un clic sur une tuile, réordonnables. Le menu défile sur l'écran du haut et se pagine (16 par page) sur l'écran tactile de la 3DS. |
 | 🎬 **Écran titre + menu** | Logo (n'importe quelle image) + « APPUYEZ SUR START », puis sélection des niveaux avec progression. |
 | 🔊 **Sons personnalisés** | Importez MP3 / WAV / OGG pour la musique du titre, de chaque niveau, et pour chaque effet. Sinon : sons synthétisés intégrés. |
 | 🎥 **Caméra soignée** | Lissée, collision avec les murs, recentrage automatique, zoom, champ de vision réglable. |
@@ -55,6 +55,9 @@
 
 ## 🆕 Nouveautés
 
+- **Jusqu'à 64 niveaux** par jeu (au lieu de 16). Seules les musiques personnalisées par niveau restent limitées aux 16 premiers niveaux ; les suivants utilisent la musique intégrée. Les anciennes sauvegardes de records sont ignorées (nouveau format).
+- **Éditeur remanié** : palette d'objets avec icônes et groupes (terrain, objets, dangers, repères), barre d'actions plus claire, sections du panneau de droite repliables (état mémorisé), liste de niveaux défilante avec compteur.
+- **Icônes** : l'icône et la bannière générées par défaut sont redessinées (soleil, nuages, collines, plateforme, pièce, héros à casquette, drapeau).
 - **Démo de 16 niveaux** qui utilise tous les objets du studio (voir plus bas).
 - **Menu tactile (3DS)** : l'écran du bas affiche de vrais boutons (jouer, niveaux, pause, reprendre, recommencer, chrono, menu). Le jeu reste jouable aux boutons.
 - **Personnages avec textures** : importez un `.obj` + `.mtl` + image (`.png`/`.jpg`), ou un `.glb`/`.gltf` texturé. Le moteur dessine des triangles unis : la texture est « cuite » en couleurs et les zones les plus contrastées sont subdivisées dans la limite de 1500 triangles. Sélectionnez tous les fichiers d'un coup.

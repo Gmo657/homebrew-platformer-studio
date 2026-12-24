@@ -75,7 +75,8 @@ typedef struct {
 
 /* ---------- Jeu complet : titre, logo, liste de niveaux ----------
  * Les données viennent de generated/scene_data.c (consoles) ou de game.txt (web, via src/game_load.c). */
-#define PS_MAX_LEVELS 16
+#define PS_MAX_LEVELS 64          /* niveaux par jeu */
+#define PS_CLIP_LEVELS 16         /* niveaux pouvant avoir une musique personnalisée */
 typedef struct { short x, y, w; uint32_t color; } LogoRun;          /* bande horizontale de pixels du logo */
 typedef struct {
     const char *title, *subtitle;
@@ -197,7 +198,7 @@ void audio_music(bool on);
 #define CLIP_TITLE 0
 #define CLIP_SFX0  1
 #define CLIP_LEVEL0 9
-#define CLIP_SLOTS (CLIP_LEVEL0 + PS_MAX_LEVELS)
+#define CLIP_SLOTS (CLIP_LEVEL0 + PS_CLIP_LEVELS)
 void audio_set_clip(int slot, const int16_t *data, int n, int rate);
 void audio_clear_clips(void);
 void audio_music_slot(int slot);                /* musique en boucle : clip du slot, sinon synthèse */
@@ -212,7 +213,7 @@ void text_draw(int x, int y, int scale, const char *s, uint32_t color);
 int  text_width(const char *s, int scale);
 
 /* ---------- Menu tactile (écran du bas : 3DS, 320x240) ---------- */
-enum { UI_NONE, UI_PLAY, UI_CREDITS, UI_BACK, UI_PAUSE, UI_RESUME, UI_RESTART, UI_TIMER, UI_MENU, UI_NEXT, UI_LEVEL0 = 100 };
+enum { UI_NONE, UI_PLAY, UI_CREDITS, UI_BACK, UI_PAUSE, UI_RESUME, UI_RESTART, UI_TIMER, UI_MENU, UI_NEXT, UI_PGPREV, UI_PGNEXT, UI_LEVEL0 = 100 };
 typedef struct { short x, y, w, h; int id; const char *label; } UiBtn;
 #define UI_W 320
 #define UI_H 240

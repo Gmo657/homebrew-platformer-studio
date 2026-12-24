@@ -27,7 +27,7 @@ static void save_load(App *a) {
     char path[160]; save_path(path, sizeof path);
     FILE *f = fopen(path, "rb"); if (!f) return;
     SaveData d;
-    if (fread(&d, sizeof d, 1, f) == 1 && d.magic[0] == 'H' && d.magic[1] == 'P' && d.magic[2] == 'S' && d.magic[3] == '1')
+    if (fread(&d, sizeof d, 1, f) == 1 && d.magic[0] == 'H' && d.magic[1] == 'P' && d.magic[2] == 'S' && d.magic[3] == '2')
         for (int i = 0; i < a->nlev && i < PS_MAX_LEVELS; i++) {
             a->done[i] = d.done[i] != 0;
             a->best[i] = (d.best[i] > 0.0f && d.best[i] < 100000.0f) ? d.best[i] : 0.0f;
@@ -38,7 +38,7 @@ static void save_load(App *a) {
 static void save_store(const App *a) {
     char path[160]; save_path(path, sizeof path);
     SaveData d; memset(&d, 0, sizeof d);
-    d.magic[0] = 'H'; d.magic[1] = 'P'; d.magic[2] = 'S'; d.magic[3] = '1'; d.n = a->nlev; d.timerPref = a->timerPref;
+    d.magic[0] = 'H'; d.magic[1] = 'P'; d.magic[2] = 'S'; d.magic[3] = '2'; d.n = a->nlev; d.timerPref = a->timerPref;
     for (int i = 0; i < a->nlev && i < PS_MAX_LEVELS; i++) { d.best[i] = a->best[i]; d.done[i] = a->done[i]; }
     FILE *f = fopen(path, "wb"); if (!f) return;
     fwrite(&d, sizeof d, 1, f); fclose(f);
@@ -238,6 +238,8 @@ void app_update(App *a, const Input *in_, float dt) {
         if (u == UI_PLAY || u == UI_PAUSE || u == UI_NEXT) lin.start = true;
         else if (u == UI_CREDITS) lin.reset = true;
         else if (u == UI_BACK) lin.back = true;
+        else if (u == UI_PGPREV && a->screen == 1) { a->sel -= 16; if (a->sel < 0) a->sel = 0; }
+        else if (u == UI_PGNEXT && a->screen == 1) { a->sel += 16; if (a->sel >= a->nlev) a->sel = a->nlev - 1; }
         else if (u >= UI_LEVEL0 && a->screen == 1) { a->sel = u - UI_LEVEL0; lin.jumpPressed = true; }
         else if (u >= UI_RESUME && u <= UI_MENU && a->paused) { a->pauseSel = u == UI_RESUME ? 0 : u == UI_RESTART ? 1 : u == UI_TIMER ? 2 : 3; lin.jumpPressed = true; }
     }
@@ -474,10 +476,12 @@ int app_ui_buttons(const App *a, UiBtn *o, int max) {
     if (a->screen == 0) { B(50, 78, 220, 56, UI_PLAY, "JOUER"); B(50, 150, 220, 40, UI_CREDITS, "CREDITS"); }
     else if (a->screen == 3) B(50, 170, 220, 48, UI_BACK, "RETOUR");
     else if (a->screen == 1) {
-        int cols = ui_cols(a->nlev), w = (UI_W - 16 - (cols - 1) * 8) / cols;
-        int rows = (a->nlev + cols - 1) / cols, h = (172 - (rows - 1) * 6) / rows;      /* les rangées tiennent au-dessus de RETOUR (y=208) */
+        int start = a->nlev > 16 ? (a->sel / 16) * 16 : 0, cnt = a->nlev - start; if (cnt > 16) cnt = 16;      /* pages de 16 niveaux */
+        int cols = ui_cols(cnt), w = (UI_W - 16 - (cols - 1) * 8) / cols;
+        int rows = (cnt + cols - 1) / cols, h = (172 - (rows - 1) * 6) / rows;      /* les rangées tiennent au-dessus de RETOUR (y=208) */
         if (h > 44) h = 44;
-        for (int i = 0; i < a->nlev; i++) B(8 + (i % cols) * (w + 8), 30 + (i / cols) * (h + 6), w, h, UI_LEVEL0 + i, 0);
+        for (int i = 0; i < cnt; i++) B(8 + (i % cols) * (w + 8), 30 + (i / cols) * (h + 6), w, h, UI_LEVEL0 + start + i, 0);
+        if (a->nlev > 16) { B(150, 208, 50, 26, UI_PGPREV, "<"); B(262, 208, 50, 26, UI_PGNEXT, ">"); }
         B(8, 208, 100, 26, UI_BACK, "RETOUR");
     } else if (a->paused) {
         B(50, 34, 220, 40, UI_RESUME, "REPRENDRE"); B(50, 82, 220, 40, UI_RESTART, "RECOMMENCER");
@@ -524,6 +528,14 @@ void app_ui_draw(const App *a, void (*rect)(int, int, int, int, uint32_t)) {
         }
     } else if (a->screen == 1) {
         text_draw((UI_W - text_width("CHOISIR UN NIVEAU", 2)) / 2, 8, 2, "CHOISIR UN NIVEAU", 0xFFFFFF);
+        if (a->nlev > 16) {
+            char pg[16]; int q = 0, pgn = a->sel / 16 + 1, pgt = (a->nlev + 15) / 16;
+            if (pgn >= 10) pg[q++] = (char)('0' + pgn / 10);
+            pg[q++] = (char)('0' + pgn % 10); pg[q++] = '/';
+            if (pgt >= 10) pg[q++] = (char)('0' + pgt / 10);
+            pg[q++] = (char)('0' + pgt % 10); pg[q] = 0;
+            text_draw(206 + (50 - text_width(pg, 1)) / 2, 217, 1, pg, 0xFFFFFF);
+        }
     } else if (a->paused) {
         text_draw((UI_W - text_width("PAUSE", 2)) / 2, 10, 2, "PAUSE", 0xFFE24A);
     } else {
