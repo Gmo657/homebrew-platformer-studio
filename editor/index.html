@@ -21,10 +21,12 @@
   <button id="exphtml" title="Un seul fichier .html jouable partout">🌐 Exporter (.html)</button>
   <span class="sep"></span>
   <span class="grp">Compiler</span>
-  <button id="b3ds" title="Nintendo 3DS (GPU)">3DS</button>
-  <button id="b3dss" title="Rendu CPU, sans GPU : à essayer si la 3DS reste sans couleur">3DS (secours)</button>
-  <button id="bwii">Wii</button>
-  <button id="bwiiu">Wii U</button>
+  <button id="b3ds" title="Nintendo 3DS (GPU)">🎮 3DS</button>
+  <button id="bwii" title="Nintendo Wii">🕹️ Wii</button>
+  <button id="bwiiu" title="Nintendo Wii U">📺 Wii U</button>
+  <details class="more"><summary title="Options avancées">⋯</summary>
+    <button id="b3dss" title="Rendu CPU, sans GPU : seulement si la 3DS reste sans couleur">3DS (secours)</button>
+  </details>
   <span id="env"></span>
 </header>
 <nav id="palette" aria-label="Ajouter un objet">
@@ -52,13 +54,13 @@
   </div>
 </nav>
 <div id="levels"><span class="lbl">Niveaux <small id="lvCount"></small></span><span id="tiles"></span>
-  <span class="sep"></span><button id="lvLeft" title="Déplacer le niveau vers la gauche">◀</button><button id="lvRight" title="Déplacer vers la droite">▶</button><button id="lvDel" title="Supprimer ce niveau">Supprimer le niveau</button></div>
+  <span class="sep"></span><button id="lvLeft" title="Déplacer le niveau vers la gauche">◀</button><button id="lvRight" title="Déplacer vers la droite">▶</button><button id="lvDel" title="Supprimer ce niveau">🗑 Supprimer le niveau</button></div>
 <main>
   <div id="wrap"><canvas id="view"></canvas><canvas id="ov"></canvas></div>
   <aside>
-    <h3>Objet</h3>
+    <h3>🧱 Objet</h3>
     <div id="inspector"><i>Cliquez sur un objet.</i></div>
-    <h3>Écran titre du jeu</h3>
+    <h3>🎬 Écran titre du jeu</h3>
     <label>Titre <input id="gTitle" maxlength="40"></label>
     <label>Sous-titre <input id="gSub" maxlength="80"></label>
     <label>Chronomètre et records <input type="checkbox" id="gTimer" checked></label>
@@ -66,23 +68,23 @@
     <div class="row"><canvas id="prevLogo" width="192" height="96"></canvas></div>
     <div class="row"><button id="logoClear">Retirer le logo</button><small id="logoStatus">Titre en texte</small></div>
     <small class="help">Le logo est réduit (96×48 max) et dessiné en pixels : il s'affiche sur l'écran « APPUYEZ SUR START » de la console.</small>
-    <h3>Sons (MP3, WAV, OGG…)</h3>
+    <h3>🔊 Sons (MP3, WAV, OGG…)</h3>
     <div id="sounds"></div>
-    <small class="help">Musiques : 60 s max (qualité réduite 16 kHz). Effets : 3 s max. Sans fichier, le jeu utilise ses sons intégrés. Le total des sons est limité pour tenir en mémoire sur console.</small>
-    <h3>Niveau</h3>
+    <small class="help">Aucune limite de durée imposée. Sans fichier, le jeu utilise ses sons intégrés. Les très gros sons peuvent manquer de mémoire sur console.</small>
+    <h3>🗺️ Niveau</h3>
     <label>Nom <input id="levelName"></label>
     <label>Ciel <input id="sky" type="color"></label>
-    <h3>Caméra du jeu</h3>
+    <h3>🎥 Caméra du jeu</h3>
     <label>Distance <input type="number" id="camDist" step="0.5" min="3" max="22"></label>
     <label>Inclinaison ° <input type="number" id="camPitch" step="1" min="4" max="77"></label>
     <label>Champ de vision ° <input type="number" id="camFov" step="1" min="30" max="90"></label>
     <label>Recentrage auto <input type="checkbox" id="camAuto"></label>
-    <h3>Personnage</h3>
+    <h3>🧍 Personnage</h3>
     <label>Modèle (.obj+.mtl+image, .glb .gltf .stl .ply) <input type="file" id="charFile" accept=".obj,.mtl,.glb,.gltf,.bin,.stl,.ply,.png,.jpg,.jpeg,.webp,.bmp,.gif,.tga,image/*" multiple style="width:120px"></label>
     <label>Face avant vers <select id="charFacing"><option value="-z">-Z (défaut)</option><option value="+z">+Z</option></select></label>
     <label>Hauteur (m) <input type="number" id="charHeight" step="0.1" min="0.5" max="3"></label>
     <div class="row"><button id="charClear">Retirer</button><small id="charStatus">Joueur en blocs</small></div>
-    <h3>Application (icônes)</h3>
+    <h3>📦 Application (icônes)</h3>
     <label>Titre <input id="mTitle"></label>
     <label>Titre court <input id="mShort"></label>
     <label>Auteur <input id="mAuthor"></label>

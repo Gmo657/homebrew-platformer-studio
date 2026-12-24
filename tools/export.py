@@ -8,9 +8,9 @@ import array, json, os, re, sys, unicodedata
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_TRIS = 1500
 MAX_LEVELS = 64
-CLIP_SLOTS = 25
-MAX_CLIP_SAMPLES = 1000000       # ~60 s à 16 kHz
-MAX_TOTAL_SAMPLES = 2400000      # ~4,8 Mo de sons au total
+CLIP_SLOTS = 9 + MAX_LEVELS      # titre, 8 effets, puis une musique par niveau
+MAX_CLIP_SAMPLES = 1 << 28       # plus de limite pratique : durée libre
+WARN_TOTAL_SAMPLES = 12000000    # ~24 Mo de sons : au-delà, risque de manquer de mémoire sur console (simple avertissement)
 LOGO_MAX_RUNS = 1400
 CLIP_LEVEL0 = 9
 LIMITS = {"key": 16, "door": 16, "crumble": 32, "boost": 32, "portal": 32, "coin": 256, "enemy": 64, "mover": 64, "spring": 64, "hazard": 128, "box": 2048, "checkpoint": 64}
@@ -358,14 +358,11 @@ def read_clips(pdir, game, warnings):
         arr.frombytes(raw[: len(raw) // 2 * 2])
         if sys.byteorder == "big":
             arr.byteswap()
-        if len(arr) > MAX_CLIP_SAMPLES:
-            arr = arr[:MAX_CLIP_SAMPLES]
-            warnings.append("Son %s trop long : coupé." % key)
-        if total + len(arr) > MAX_TOTAL_SAMPLES:
-            warnings.append("Sons : limite de mémoire atteinte, le son %s est ignoré." % key)
-            continue
         total += len(arr)
         clips[int(key)] = (int(meta.get("rate", 32000)), arr)
+    if total > WARN_TOTAL_SAMPLES:
+        warnings.append("Sons : %.0f Mo au total. Sur console (3DS/Wii surtout) cela peut manquer de mémoire ; "
+                        "si le jeu plante au démarrage, raccourcissez ou retirez des musiques." % (total * 2 / 1048576.0))
     return clips
 
 

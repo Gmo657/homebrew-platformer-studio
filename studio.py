@@ -240,7 +240,7 @@ def save_audio(name, d):
         raw = base64.b64decode(d.get("pcm", ""))
         rate = int(d.get("rate", 32000))
         if not 8000 <= rate <= 48000 or len(raw) < 2 or len(raw) // 2 > exporter.MAX_CLIP_SAMPLES:
-            raise ValueError("Son invalide ou trop long")
+            raise ValueError("Son invalide")
         with open(path, "wb") as f:
             f.write(raw[: len(raw) // 2 * 2])
         aud[str(slot)] = {"rate": rate, "name": clean_text(d.get("name", "son"), 40) or "son"}
