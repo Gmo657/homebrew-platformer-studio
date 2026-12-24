@@ -16,11 +16,18 @@
 
 </div>
 
-> ## ⚠️ État du projet : pas encore testé sur console
+> ## 🧪 État du projet : testé sur 3DS et Wii, Wii U à confirmer
 >
-> Le moteur, l'éditeur et l'aperçu web **fonctionnent et ont été vérifiés** (voir [Ce qui a été vérifié](#-ce-qui-a-été-vérifié)).
-> En revanche, **la compilation et l'exécution sur 3DS, Wii et Wii U n'ont jamais été testées** : aucun devkitPro, aucune console ni émulateur n'était disponible pendant le développement.
-> Attendez-vous à quelques corrections au premier essai (Citra, Dolphin, Cemu ou matériel réel). Les rapports de bugs et les pull requests sont les bienvenus — voir [Contribuer](#-contribuer).
+> | Plateforme | État |
+> |---|---|
+> | Éditeur + aperçu web | ✅ fonctionne, vérifié automatiquement (voir [Ce qui a été vérifié](#-ce-qui-a-été-vérifié)) |
+> | **New 3DS** (matériel réel) | ✅ jeu terminé de A à Z |
+> | **Wii** (émulateur) | ✅ fonctionne |
+> | **Wii U** | ⏳ pas encore confirmé (compilation corrigée, affichage TV + GamePad à vérifier) |
+> | **Windows** (`PlatformStudio.bat`) | ✅ fonctionne |
+> | Wii sur matériel réel | ⏳ pas encore testé |
+>
+> Les rapports de bugs et les pull requests sont les bienvenus — voir [Contribuer](#-contribuer).
 
 ---
 
@@ -249,10 +256,10 @@ Sur téléphone ou tablette (aperçu et export `.html`) : moitié gauche = stick
 - Rendu **identique octet pour octet** entre la version PC, WebAssembly et les données compilées pour console.
 - Code C compilé avec gcc et clang, sans erreur ni comportement indéfini détecté (sanitizers).
 
-## 🚧 Ce qui n'a PAS été testé
+## 🚧 Ce qui n'a pas encore été testé
 
-- Compilation et exécution **3DS, Wii, Wii U** (code écrit d'après la documentation des bibliothèques, jamais compilé).
-- `PlatformStudio.bat` et la compilation devkitPro sous Windows.
+- Exécution sur **Wii U** (le code compile d'après les en-têtes WUT mais n'a pas été confirmé sur console ni sur Cemu) et sur **Wii en matériel réel**.
+- La compilation devkitPro sous Windows (le lancement de l'éditeur par `PlatformStudio.bat` fonctionne).
 - Outils d'icônes : `smdhtool`, `wuhbtool`, `bannertool`.
 - Le son sur console (3DS : nécessite `sdmc:/3ds/dspfirm.cdc` sur matériel réel ; Wii : ASND).
 
