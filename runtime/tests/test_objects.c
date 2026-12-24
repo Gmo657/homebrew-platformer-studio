@@ -51,6 +51,23 @@ int main(void) {
     for (int i = 0; i < 30; i++) game_update(&g, &in, 1 / 60.0f);
     CHECK(fabsf(g.p.pos.x - 6.0f) < 1.0f, "pas de rebond immediat (delai de recharge)");
 
+    /* 4. clés et portes */
+    static const char *L2 = "name test2\nstart 0 0 0\nbox 0 -0.5 0 20 1 30 5DB04A\ndoor 0 2 -4 6 4 0.5 D4A82A\nkey 0 1 3\n";
+    static SceneData sc2; static Game g2;
+    CHECK(scene_parse(L2, (int)strlen(L2), &sc2), "scene_parse 2");
+    CHECK(sc2.nkeys == 1 && sc2.ndoors == 1, "comptage cles / portes");
+    game_init(&g2, &sc2);
+    g2.p.pos = v3(0, 0, -1); Input fw = none(); fw.ly = 1.0f;
+    for (int i = 0; i < 240; i++) game_update(&g2, &fw, 1 / 60.0f);
+    CHECK(g2.p.pos.z > -4.0f && !g2.doorsOpened, "la porte fermee bloque le passage");
+    g2.p.pos = v3(0, 0, 3);                                                     /* ramasse la clé */
+    for (int i = 0; i < 5; i++) game_update(&g2, &in, 1 / 60.0f);
+    CHECK(g2.keys == 1 && g2.doorsOpened, "la cle ouvre les portes");
+    g2.p.pos = v3(0, 0, -1);
+    float zmin = 0;
+    for (int i = 0; i < 240; i++) { game_update(&g2, &fw, 1 / 60.0f); if (g2.p.pos.z < zmin) zmin = g2.p.pos.z; }
+    CHECK(zmin < -6.0f, "on passe la porte ouverte");
+
     if (!fails) puts("OK : logique des objets");
     return fails ? 1 : 0;
 }
