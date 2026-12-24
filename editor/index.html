@@ -7,39 +7,51 @@
 </head>
 <body>
 <header>
-  <b>Homebrew Platformer Studio</b>
+  <b class="brand">🎮 Homebrew Platformer Studio</b>
   <label>Projet <input id="project" value="demo" size="10"></label>
-  <button id="load">Ouvrir</button>
-  <button id="save">Enregistrer (Ctrl+S)</button>
+  <button id="load" title="Recharger le projet">📂 Ouvrir</button>
+  <button id="save" title="Ctrl+S">💾 Enregistrer</button>
   <span class="sep"></span>
-  <button data-add="box">+ Plateforme</button>
-  <button data-add="coin">+ Pièce</button>
-  <button data-add="enemy">+ Ennemi</button>
-  <button data-add="start">Départ</button>
-  <button data-add="goal">Arrivée</button>
-  <button data-add="checkpoint">Checkpoint</button>
-  <button data-add="mover">+ Mobile</button>
-  <button data-add="spring">Ressort</button>
-  <button data-add="hazard">Danger</button>
-  <button data-add="crumble">Fragile</button>
-  <button data-add="boost">Tapis</button>
-  <button data-add="portal">Portail</button>
-  <button data-add="key">Clé</button>
-  <button data-add="door">Porte</button>
-  <button id="undo" title="Ctrl+Z">↶</button><button id="redo" title="Ctrl+Y">↷</button>
-  <button id="dup">Dupliquer</button>
-  <button id="del">Supprimer</button>
+  <button id="undo" title="Annuler (Ctrl+Z)">↶</button><button id="redo" title="Rétablir (Ctrl+Y)">↷</button>
+  <button id="dup" title="Dupliquer l'objet sélectionné">⧉ Dupliquer</button>
+  <button id="del" title="Supprimer l'objet sélectionné (Suppr)">🗑 Supprimer</button>
   <span class="sep"></span>
-  <button id="play" class="primary">▶ Ce niveau</button>
-  <button id="playgame" class="primary">▶ Tout le jeu</button>
-  <button id="exphtml">Exporter jeu (.html)</button>
-  <button id="b3ds">Compiler 3DS</button>
-  <button id="bwii">Compiler Wii</button>
-  <button id="b3dss" title="Rendu CPU, sans GPU : à essayer si la 3DS reste sans couleur">Compiler 3DS (secours)</button>
-  <button id="bwiiu">Compiler Wii U</button>
+  <button id="play" class="primary" title="Tester le niveau ouvert">▶ Ce niveau</button>
+  <button id="playgame" class="primary" title="Titre, menu et tous les niveaux">▶ Tout le jeu</button>
+  <button id="exphtml" title="Un seul fichier .html jouable partout">🌐 Exporter (.html)</button>
+  <span class="sep"></span>
+  <span class="grp">Compiler</span>
+  <button id="b3ds" title="Nintendo 3DS (GPU)">3DS</button>
+  <button id="b3dss" title="Rendu CPU, sans GPU : à essayer si la 3DS reste sans couleur">3DS (secours)</button>
+  <button id="bwii">Wii</button>
+  <button id="bwiiu">Wii U</button>
   <span id="env"></span>
 </header>
-<div id="levels"><span class="lbl">Niveaux</span><span id="tiles"></span>
+<nav id="palette" aria-label="Ajouter un objet">
+  <div class="pg"><span class="grp">Terrain</span>
+    <button data-add="box" title="Plateforme fixe"><i>🟩</i>Plateforme</button>
+    <button data-add="mover" title="Plateforme mobile"><i>↔️</i>Mobile</button>
+    <button data-add="crumble" title="Plateforme qui s'effondre"><i>🟫</i>Fragile</button>
+    <button data-add="boost" title="Tapis d'accélération"><i>⏩</i>Tapis</button>
+    <button data-add="spring" title="Ressort"><i>🔼</i>Ressort</button>
+  </div>
+  <div class="pg"><span class="grp">Objets</span>
+    <button data-add="coin" title="Pièce"><i>🪙</i>Pièce</button>
+    <button data-add="key" title="Clé : ouvre les portes du niveau"><i>🔑</i>Clé</button>
+    <button data-add="door" title="Porte (s'ouvre avec toutes les clés)"><i>🚪</i>Porte</button>
+    <button data-add="portal" title="Portail (deux portails de même numéro sont liés)"><i>🌀</i>Portail</button>
+  </div>
+  <div class="pg"><span class="grp">Dangers</span>
+    <button data-add="enemy" title="Ennemi qui patrouille"><i>👾</i>Ennemi</button>
+    <button data-add="hazard" title="Zone dangereuse"><i>🔥</i>Danger</button>
+  </div>
+  <div class="pg"><span class="grp">Repères</span>
+    <button data-add="start" title="Point de départ"><i>📍</i>Départ</button>
+    <button data-add="checkpoint" title="Point de passage"><i>🚩</i>Checkpoint</button>
+    <button data-add="goal" title="Arrivée du niveau"><i>🏁</i>Arrivée</button>
+  </div>
+</nav>
+<div id="levels"><span class="lbl">Niveaux <small id="lvCount"></small></span><span id="tiles"></span>
   <span class="sep"></span><button id="lvLeft" title="Déplacer le niveau vers la gauche">◀</button><button id="lvRight" title="Déplacer vers la droite">▶</button><button id="lvDel" title="Supprimer ce niveau">Supprimer le niveau</button></div>
 <main>
   <div id="wrap"><canvas id="view"></canvas><canvas id="ov"></canvas></div>
