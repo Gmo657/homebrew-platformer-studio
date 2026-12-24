@@ -24,7 +24,8 @@
 > | **New 3DS** (matériel réel) | ✅ jeu terminé de A à Z |
 > | **Wii** (émulateur) | ✅ fonctionne |
 > | **Wii U** | ⏳ pas encore confirmé (compilation corrigée, affichage TV + GamePad à vérifier) |
-> | Wii sur matériel réel, Windows (`.bat`) | ⏳ pas encore testé |
+> | **Windows** (`PlatformStudio.bat`) | ✅ fonctionne |
+> | Wii sur matériel réel | ⏳ pas encore testé |
 >
 > Les rapports de bugs et les pull requests sont les bienvenus — voir [Contribuer](#-contribuer).
 
@@ -258,7 +259,7 @@ Sur téléphone ou tablette (aperçu et export `.html`) : moitié gauche = stick
 ## 🚧 Ce qui n'a pas encore été testé
 
 - Exécution sur **Wii U** (le code compile d'après les en-têtes WUT mais n'a pas été confirmé sur console ni sur Cemu) et sur **Wii en matériel réel**.
-- `PlatformStudio.bat` et la compilation devkitPro sous Windows.
+- La compilation devkitPro sous Windows (le lancement de l'éditeur par `PlatformStudio.bat` fonctionne).
 - Outils d'icônes : `smdhtool`, `wuhbtool`, `bannertool`.
 - Le son sur console (3DS : nécessite `sdmc:/3ds/dspfirm.cdc` sur matériel réel ; Wii : ASND).
 
