@@ -49,6 +49,7 @@
 ## 🆕 Nouveautés
 
 - **Menu tactile (3DS)** : l'écran du bas affiche de vrais boutons (jouer, niveaux, pause, reprendre, recommencer, chrono, menu). Le jeu reste jouable aux boutons.
+- **Personnages avec textures** : importez un `.obj` + `.mtl` + image (`.png`/`.jpg`), ou un `.glb`/`.gltf` texturé. Le moteur dessine des triangles unis : la texture est « cuite » en couleurs et les zones les plus contrastées sont subdivisées dans la limite de 1500 triangles. Sélectionnez tous les fichiers d'un coup.
 - **Clés et portes** : ramassez toutes les clés d'un niveau pour ouvrir ses portes (pastilles de clés dans le HUD).
 - **Wii U** : rendu direct dans les tampons (beaucoup plus rapide que pixel par pixel), image aussi sur le GamePad, écran tactile du GamePad utilisable dans les menus.
 - **Nouveaux objets** dans l'éditeur : **plateforme fragile** (tremble puis tombe, réapparaît), **tapis d'accélération** (choisissez le cap en degrés), **portails** (deux portails avec le même numéro sont reliés).
@@ -237,7 +238,7 @@ Sur téléphone ou tablette (aperçu et export `.html`) : moitié gauche = stick
 
 - **Wii U** : rendu logiciel lent (OSScreen), **pas de son** ; un backend GX2 est à écrire.
 - **3DS** : si l'écran reste sans couleur, utilisez la version **« secours »** (`make -f Makefile.3ds SOFT=1`), qui dessine avec le CPU ; l'écran du bas affiche une erreur si le GPU ne démarre pas.
-- Pas de textures (couleurs unies), personnages limités à 1500 triangles.
+- Pas de textures en jeu (elles sont cuites en couleurs à l'import), personnages limités à 1500 triangles.
 - Wii : pas de bannière de chaîne (WAD).
 - Les accents sont retirés des noms (la police intégrée est en majuscules sans accents).
 - Sons : 60 s max pour une musique (16 kHz mono), 3 s pour un effet, environ 4,8 Mo au total.
