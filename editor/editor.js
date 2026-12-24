@@ -18,6 +18,8 @@ const DEFAULTS = {
   mover: () => ({ type: "mover", pos: [0, 0, 0], size: [3, 0.6, 3], color: "#8A8AD0", range: [4, 0, 0], speed: 1 }),
   spring: () => ({ type: "spring", pos: [0, 0, 0] }),
   hazard: () => ({ type: "hazard", pos: [0, 0, 0], size: [3, 0.4, 3], color: "#D02020" }),
+  key:   () => ({ type: "key", pos: [0, 1.2, 0] }),
+  door:  () => ({ type: "door", pos: [0, 2, 0], size: [3, 4, 0.5], color: "#D4A82A" }),
   crumble: () => ({ type: "crumble", pos: [0, 0, 0], size: [3, 0.6, 3], color: "#C89B5A" }),
   boost: () => ({ type: "boost", pos: [0, 0, 0], yaw: 0 }),
   portal: () => ({ type: "portal", pos: [0, 0, 0], link: 1 }),
@@ -35,6 +37,8 @@ function boxOf(o) {
     case "checkpoint": return { c: [x, y + 1, z], s: [0.3, 2, 0.3], col: "#3060E0" };
     case "mover": return { c: [x, y, z], s: o.size, col: o.color || "#8A8AD0" };
     case "hazard": return { c: [x, y, z], s: o.size, col: o.color || "#D02020" };
+    case "key":   return { c: [x, y, z], s: [0.3, 0.6, 0.2], col: "#FFD21E" };
+    case "door":  return { c: [x, y, z], s: o.size, col: o.color || "#D4A82A" };
     case "crumble": return { c: [x, y, z], s: o.size, col: o.color || "#C89B5A" };
     case "boost": return { c: [x, y + 0.06, z], s: [1.2, 0.12, 1.2], col: "#18C8E8" };
     case "portal": return { c: [x, y + 0.06, z], s: [1.4, 0.12, 1.4], col: ["#B050FF", "#30D0FF", "#FF60B0", "#80FF60"][((o.link || 1) - 1) & 3] };
@@ -309,7 +313,7 @@ function duplicate() {
 function remove() { if (sel < 0) return; pushUndo(); scene.objects.splice(sel, 1); select(-1); draw(); }
 function select(i) { sel = i; refreshInspector(); draw(); }
 
-const LABELS = { box: "Plateforme", coin: "Pièce", enemy: "Ennemi", start: "Départ", goal: "Arrivée", checkpoint: "Checkpoint", mover: "Plateforme mobile", spring: "Ressort", hazard: "Danger", crumble: "Plateforme fragile", boost: "Tapis d'accélération", portal: "Portail" };
+const LABELS = { box: "Plateforme", coin: "Pièce", enemy: "Ennemi", start: "Départ", goal: "Arrivée", checkpoint: "Checkpoint", mover: "Plateforme mobile", spring: "Ressort", hazard: "Danger", crumble: "Plateforme fragile", key: "Clé", door: "Porte", boost: "Tapis d'accélération", portal: "Portail" };
 function numRow(label, arr, key) {
   return `<div class="row"><span>${label}</span>` + [0, 1, 2].map((i) =>
     `<input type="number" step="0.5" data-k="${key}" data-i="${i}" value="${arr[i]}" style="width:56px">`).join("") + "</div>";
@@ -323,7 +327,7 @@ function refreshInspector() {
   }
   el.dataset.sel = sel;
   el.innerHTML = `<b>${LABELS[o.type]}</b>` + numRow("Pos.", o.pos, "pos") +
-    (["box", "mover", "hazard", "crumble"].includes(o.type) ? numRow("Taille", o.size, "size") + `<label>Couleur <input type="color" id="col" value="${o.color}"></label>` : "") +
+    (["box", "mover", "hazard", "crumble", "door"].includes(o.type) ? numRow("Taille", o.size, "size") + `<label>Couleur <input type="color" id="col" value="${o.color}"></label>` : "") +
     (o.type === "enemy" ? numRow("Patr.", o.range, "range") : "") +
     (o.type === "boost" ? `<label>Cap (°) <input type="number" step="15" id="yaw" value="${o.yaw ?? 0}"></label><small>0° = vers -Z (« devant » au départ)</small>` : "") +
     (o.type === "portal" ? `<label>Paire n° <input type="number" step="1" min="1" id="lnk" value="${o.link ?? 1}"></label><small>Deux portails avec le même numéro sont reliés.</small>` : "") +

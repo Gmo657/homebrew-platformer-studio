@@ -15,13 +15,19 @@
 /* ---------- solides : plateformes fixes puis mobiles ---------- */
 static int n_movers(const Game *g) { return g->sc->nmovers < PS_MAX_MOVERS ? g->sc->nmovers : PS_MAX_MOVERS; }
 static int n_crumbles(const Game *g) { return g->sc->ncrumbles < PS_MAX_CRUMBLES ? g->sc->ncrumbles : PS_MAX_CRUMBLES; }
-static int solid_count(const Game *g) { return g->sc->nboxes + n_movers(g) + n_crumbles(g); }
+static int n_doors(const Game *g) { return g->sc->ndoors < PS_MAX_DOORS ? g->sc->ndoors : PS_MAX_DOORS; }
+static int solid_count(const Game *g) { return g->sc->nboxes + n_movers(g) + n_crumbles(g) + n_doors(g); }
 #define CRUMBLE_DELAY 0.6f      /* secousse avant la chute */
 #define CRUMBLE_BACK  3.6f      /* réapparition */
 #define BOOST_SPEED   17.0f
 static SceneBox solid(const Game *g, int i) {
     if (i < g->sc->nboxes) return g->sc->boxes[i];
     int m = i - g->sc->nboxes;
+    if (m >= n_movers(g) + n_crumbles(g)) {                                  /* porte : solide tant que toutes les clés ne sont pas ramassées */
+        SceneBox d = g->sc->doors[m - n_movers(g) - n_crumbles(g)];
+        if (g->doorsOpened) { d.pos = v3(0, -1000.0f, 0); d.size = v3(0, 0, 0); }
+        return d;
+    }
     if (m >= n_movers(g)) {                                                  /* plateforme fragile : solide tant qu'elle n'est pas tombée */
         int c = m - n_movers(g);
         SceneBox cb = g->sc->crumbles[c];
@@ -296,6 +302,19 @@ void game_update(Game *g, const Input *in, float dt) {
         }
     }
 
+    /* Clés : toutes ramassées -> les portes s'ouvrent */
+    for (int i = 0; i < sc->nkeys && i < PS_MAX_KEYS; i++) {
+        if (g->keyGot[i]) continue;
+        Vec3 d = v3sub(v3(p->pos.x, p->pos.y + 0.8f, p->pos.z), sc->keys[i].pos);
+        if (v3dot(d, d) < 1.2f) {
+            g->keyGot[i] = true; g->keys++; audio_play(SFX_COIN); burst(g, sc->keys[i].pos, 10, 0xFFE070, 3.0f, 3.5f);
+            if (g->keys >= sc->nkeys && sc->ndoors > 0 && !g->doorsOpened) {
+                g->doorsOpened = true; audio_play(SFX_CHECK);
+                for (int k = 0; k < n_doors(g); k++) burst(g, sc->doors[k].pos, 12, 0xE8C040, 4.0f, 3.0f);
+            }
+        }
+    }
+
     /* Tapis d'accélération */
     for (int i = 0; i < sc->nboosts && i < PS_MAX_BOOSTS; i++) {
         float bx = p->pos.x - sc->boosts[i].pos.x, bz = p->pos.z - sc->boosts[i].pos.z, by = p->pos.y - sc->boosts[i].pos.y;
@@ -399,6 +418,19 @@ void game_draw(Game *g) {
     for (int i = 0; i < n_movers(g); i++)
         gfx_draw_box(g->mpos[i], sc->movers[i].size, sc->movers[i].color);
 
+    for (int i = 0; i < sc->nkeys && i < PS_MAX_KEYS; i++) {         /* clés : anneau + tige qui tournent */
+        if (g->keyGot[i]) continue;
+        Vec3 k = sc->keys[i].pos; float a = g->t * 2.2f, ca = cosf(a), sa = sinf(a), bob = sinf(g->t * 3.0f + i) * 0.08f;
+        gfx_draw_box(v3(k.x - ca * 0.18f, k.y + 0.25f + bob, k.z - sa * 0.18f), v3(0.28f, 0.28f, 0.28f), 0xFFD21E);
+        gfx_draw_box(v3(k.x, k.y + bob, k.z), v3(0.1f, 0.5f, 0.1f), 0xE0B000);
+        gfx_draw_box(v3(k.x + ca * 0.1f, k.y - 0.15f + bob, k.z + sa * 0.1f), v3(0.22f, 0.08f, 0.08f), 0xE0B000);
+    }
+    if (!g->doorsOpened)
+        for (int i = 0; i < n_doors(g); i++) {
+            SceneBox d = sc->doors[i];
+            gfx_draw_box(d.pos, d.size, d.color);
+            gfx_draw_box(v3(d.pos.x, d.pos.y + d.size.y * 0.15f, d.pos.z), v3(d.size.x * 1.02f, 0.12f, d.size.z * 1.02f), 0x7A5A10);   /* bande : repère « porte » */
+        }
     for (int i = 0; i < n_crumbles(g); i++) {                       /* plateformes fragiles : secousse puis chute */
         SceneBox cb = sc->crumbles[i];
         float t = g->cr[i], dx = 0, dy = 0;
@@ -500,6 +532,8 @@ void game_draw(Game *g) {
     /* HUD sans police : une pastille par pièce (pleine = récupérée) */
     for (int i = 0; i < sc->ncoins && i < 40; i++)
         gfx_rect(6 + i * 8, 6, 6, 6, g->coinGot[i] ? 0xFFD21E : 0x50501E);
+    for (int i = 0; i < sc->nkeys && i < PS_MAX_KEYS; i++)           /* clés : pastilles bleues sous les pièces */
+        gfx_rect(6 + i * 10, 16, 8, 6, g->keyGot[i] ? 0xFFE070 : 0x30406A);
     if (g->state == 1) {
         int b = 4;
         gfx_rect(0, 0, GFX_W, b, 0x30E060); gfx_rect(0, GFX_H - b, GFX_W, b, 0x30E060);

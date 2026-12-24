@@ -49,6 +49,8 @@
 ## 🆕 Nouveautés
 
 - **Menu tactile (3DS)** : l'écran du bas affiche de vrais boutons (jouer, niveaux, pause, reprendre, recommencer, chrono, menu). Le jeu reste jouable aux boutons.
+- **Clés et portes** : ramassez toutes les clés d'un niveau pour ouvrir ses portes (pastilles de clés dans le HUD).
+- **Wii U** : rendu direct dans les tampons (beaucoup plus rapide que pixel par pixel), image aussi sur le GamePad, écran tactile du GamePad utilisable dans les menus.
 - **Nouveaux objets** dans l'éditeur : **plateforme fragile** (tremble puis tombe, réapparaît), **tapis d'accélération** (choisissez le cap en degrés), **portails** (deux portails avec le même numéro sont reliés).
 - **Chronomètre optionnel** : case « Chronomètre et records » dans l'éditeur (réglage du créateur) ; le joueur peut aussi l'activer/désactiver dans le menu pause (mémorisé sur la carte SD).
 - **Effets** : ombre sous le joueur, particules, animation de marche.

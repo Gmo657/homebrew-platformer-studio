@@ -13,7 +13,7 @@ MAX_CLIP_SAMPLES = 1000000       # ~60 s à 16 kHz
 MAX_TOTAL_SAMPLES = 2400000      # ~4,8 Mo de sons au total
 LOGO_MAX_RUNS = 1400
 CLIP_LEVEL0 = 9
-LIMITS = {"crumble": 32, "boost": 32, "portal": 32, "coin": 256, "enemy": 64, "mover": 64, "spring": 64, "hazard": 128, "box": 2048, "checkpoint": 64}
+LIMITS = {"key": 16, "door": 16, "crumble": 32, "boost": 32, "portal": 32, "coin": 256, "enemy": 64, "mover": 64, "spring": 64, "hazard": 128, "box": 2048, "checkpoint": 64}
 
 
 def color(s, default=0x909090):
@@ -220,6 +220,8 @@ def level_text(sc, tris=None):
         elif t == "mover":
             out.append("mover %s %s %06X %s %g" % (n(pos), n(o.get("size", [3, 1, 3])), color(o.get("color"), 0x8A8AD0),
                                                  n(o.get("range", [4, 0, 0])), float(o.get("speed", 1.0))))
+        elif t == "door":
+            out.append("door %s %s %06X" % (n(pos), n(o.get("size", [3, 4, 0.5])), color(o.get("color"), 0xD4A82A)))
         elif t == "crumble":
             out.append("crumble %s %s %06X" % (n(pos), n(o.get("size", [3, 0.6, 3])), color(o.get("color"), 0xC89B5A)))
         elif t == "boost":
@@ -228,7 +230,7 @@ def level_text(sc, tris=None):
             out.append("portal %s %d" % (n(pos), int(o.get("link", 1))))
         elif t == "enemy":
             out.append("enemy %s %s" % (n(pos), n(o.get("range", [2, 0, 0]))))
-        elif t in ("coin", "start", "goal", "checkpoint", "spring"):
+        elif t in ("coin", "start", "goal", "checkpoint", "spring", "key"):
             out.append("%s %s" % (t, n(pos)))
     for pts, col in tris or []:
         out.append("tri %s %06X" % (" ".join("%g" % x for x in pts), col))
@@ -243,6 +245,7 @@ def gen_level(L, sc, pdir, P):
     boxes, coins, enemies, starts, goals = by("box"), by("coin"), by("enemy"), by("start"), by("goal")
     cps, movers, springs, hazards = by("checkpoint"), by("mover"), by("spring"), by("hazard")
     crumbles, boosts, portals = by("crumble"), by("boost"), by("portal")
+    keys, doors = by("key"), by("door")
 
     if not starts:
         warnings.append("Aucun point de départ : utilisation de (0, 2, 0).")
@@ -254,6 +257,11 @@ def gen_level(L, sc, pdir, P):
         if len(lst) > LIMITS[t]:
             warnings.append("Limite dépassée pour « %s » (%d max) : l'excédent est ignoré." % (t, LIMITS[t]))
     for t, lst in (("crumble", crumbles), ("boost", boosts), ("portal", portals)):
+        if len(lst) > LIMITS[t]:
+            warnings.append("Limite dépassée pour « %s » (%d max) : l'excédent est ignoré." % (t, LIMITS[t]))
+    if doors and not keys:
+        warnings.append("Il y a des portes mais aucune clé : les portes resteront fermées.")
+    for t, lst in (("key", keys), ("door", doors)):
         if len(lst) > LIMITS[t]:
             warnings.append("Limite dépassée pour « %s » (%d max) : l'excédent est ignoré." % (t, LIMITS[t]))
     links = {}
@@ -279,6 +287,8 @@ def gen_level(L, sc, pdir, P):
     arr("SceneBox", "hazards", hazards[:128], lambda b: "{ %s, %s, 0x%06X }" % (v(b.get("pos")), v(b.get("size"), (2, .5, 2)), color(b.get("color"), 0xD02020)), "{ {0,0,0}, {0,0,0}, 0 }")
     arr("SceneMover", "movers", movers[:64], lambda m: "{ %s, %s, %s, %s, 0x%06X }" % (v(m.get("pos")), v(m.get("size"), (3, 1, 3)), v(m.get("range"), (4, 0, 0)), f(m.get("speed", 1.0)), color(m.get("color"), 0x8A8AD0)), "{ {0,0,0}, {0,0,0}, {0,0,0}, 0, 0 }")
     arr("SceneBox", "crumbles", crumbles[:32], lambda b: "{ %s, %s, 0x%06X }" % (v(b.get("pos")), v(b.get("size"), (3, .6, 3)), color(b.get("color"), 0xC89B5A)), "{ {0,0,0}, {0,0,0}, 0 }")
+    arr("ScenePoint", "keys", keys[:16], lambda c: "{ %s }" % v(c.get("pos")), "{ {0,0,0} }")
+    arr("SceneBox", "doors", doors[:16], lambda b: "{ %s, %s, 0x%06X }" % (v(b.get("pos")), v(b.get("size"), (3, 4, .5)), color(b.get("color"), 0xD4A82A)), "{ {0,0,0}, {0,0,0}, 0 }")
     arr("SceneThing", "boosts", boosts[:32], lambda b: "{ %s, %s, 0 }" % (v(b.get("pos")), f(b.get("yaw", 0))), "{ {0,0,0}, 0, 0 }")
     arr("SceneThing", "portals", portals[:32], lambda b: "{ %s, 0, %d }" % (v(b.get("pos")), int(b.get("link", 1))), "{ {0,0,0}, 0, 0 }")
     arr("ScenePoint", "coins", coins[:256], lambda c: "{ %s }" % v(c.get("pos")), "{ {0,0,0} }")
@@ -303,6 +313,8 @@ def gen_level(L, sc, pdir, P):
     L.append("  .movers = " + P + "movers, .nmovers = %d," % len(movers[:64]))
     L.append("  .springs = " + P + "springs, .nsprings = %d," % len(springs[:64]))
     L.append("  .hazards = " + P + "hazards, .nhazards = %d," % len(hazards[:128]))
+    L.append("  .keys = " + P + "keys, .nkeys = %d," % len(keys[:16]))
+    L.append("  .doors = " + P + "doors, .ndoors = %d," % len(doors[:16]))
     L.append("  .crumbles = " + P + "crumbles, .ncrumbles = %d," % len(crumbles[:32]))
     L.append("  .boosts = " + P + "boosts, .nboosts = %d," % len(boosts[:32]))
     L.append("  .portals = " + P + "portals, .nportals = %d," % len(portals[:32]))

@@ -35,6 +35,8 @@ static inline float ps_shade(Vec3 n) {
 #define PS_MAX_CRUMBLES 32
 #define PS_MAX_BOOSTS   32
 #define PS_MAX_PORTALS  32
+#define PS_MAX_KEYS     16
+#define PS_MAX_DOORS    16
 #define PS_MAX_HAZARDS  128
 #define PS_MAX_BOXES    2048
 #define PS_MAX_CPS      64
@@ -64,6 +66,8 @@ typedef struct {
     const SceneBox *crumbles;   int ncrumbles;     /* plateformes qui s'effondrent */
     const SceneThing *boosts;   int nboosts;       /* tapis d'accélération */
     const SceneThing *portals;  int nportals;      /* portails (deux par numéro de paire) */
+    const ScenePoint *keys;     int nkeys;         /* clés : toutes ramassées -> les portes s'ouvrent */
+    const SceneBox *doors;      int ndoors;
     const Mesh *character;      /* NULL = joueur en blocs */
     float camDist, camPitch, camFov;   /* distance, inclinaison (degrés), champ de vision (degrés) */
     bool camAuto;                      /* recentrage automatique derrière le joueur */
@@ -144,6 +148,8 @@ typedef struct {
     float landVy, confettiT;
     float cr[PS_MAX_CRUMBLES];   /* minuterie des plateformes qui s'effondrent (0 = intacte) */
     float boostT, portalCD; Vec3 boostDir;
+    bool keyGot[PS_MAX_KEYS]; int keys;
+    bool doorsOpened;
     Vec3 mpos[PS_MAX_MOVERS];   /* position courante des plateformes mobiles */
     int state;           /* 0 = jeu, 1 = niveau gagné */
     bool finished;       /* vrai 2,5 s après la victoire : l'appli peut changer d'écran */
