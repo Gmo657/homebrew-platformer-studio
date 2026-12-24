@@ -17,7 +17,17 @@ static const Sfx SFX[SFX_COUNT] = {
 };
 
 #define NVOICES 12
-typedef struct { const int16_t *d; int n; int rate; } Clip;
+typedef struct { const int16_t *d; const uint8_t *mu; int n; int rate; } Clip;      /* d = PCM 16 bits, mu = µ-law 8 bits (2x plus compact) */
+static int16_t mu_lut[256]; static bool mu_ready;
+static void mu_init(void) {
+    for (int u = 0; u < 256; u++) {
+        int v = ~u & 255, e = (v >> 4) & 7, m = v & 15, mag = (((m << 3) + 0x84) << e) - 0x84;
+        mu_lut[u] = (int16_t)((v & 0x80) ? -mag : mag);
+    }
+    mu_ready = true;
+}
+#define CLIP_OK(c) ((c)->d || (c)->mu)
+#define CLIP_S(c, i) ((float)((c)->mu ? mu_lut[(c)->mu[i]] : (c)->d[i]))
 static Clip clips[CLIP_SLOTS];
 static const Clip *music_clip;     /* musique personnalisée en cours (NULL = synthèse) */
 static float music_pos;
@@ -40,11 +50,16 @@ void audio_init(void) {
 }
 void audio_set_clip(int slot, const int16_t *data, int n, int rate) {
     if (slot < 0 || slot >= CLIP_SLOTS) return;
-    clips[slot].d = n > 0 ? data : 0; clips[slot].n = n; clips[slot].rate = rate > 0 ? rate : AUDIO_RATE;
+    clips[slot].d = n > 0 ? data : 0; clips[slot].mu = 0; clips[slot].n = n; clips[slot].rate = rate > 0 ? rate : AUDIO_RATE;
 }
-void audio_clear_clips(void) { for (int i = 0; i < CLIP_SLOTS; i++) clips[i].d = 0; music_clip = 0; }
+void audio_set_clip_mu(int slot, const uint8_t *data, int n, int rate) {
+    if (slot < 0 || slot >= CLIP_SLOTS) return;
+    if (!mu_ready) mu_init();
+    clips[slot].d = 0; clips[slot].mu = n > 0 ? data : 0; clips[slot].n = n; clips[slot].rate = rate > 0 ? rate : AUDIO_RATE;
+}
+void audio_clear_clips(void) { for (int i = 0; i < CLIP_SLOTS; i++) clips[i].d = 0, clips[i].mu = 0; music_clip = 0; }
 void audio_music_slot(int slot) {
-    const Clip *c = (slot >= 0 && slot < CLIP_SLOTS && clips[slot].d) ? &clips[slot] : 0;
+    const Clip *c = (slot >= 0 && slot < CLIP_SLOTS && CLIP_OK(&clips[slot])) ? &clips[slot] : 0;
     if (c != music_clip) { music_clip = c; music_pos = 0; m_t = 0; }
 }
 void audio_play(int sfx) { if (sfx >= 0 && sfx < SFX_COUNT) pending |= 1u << sfx; }
@@ -52,7 +67,7 @@ void audio_music(bool on) { music_on = on; }
 
 static void start(int sfx) {
     const Sfx *s = &SFX[sfx];
-    if (clips[CLIP_SFX0 + sfx].d) {                                  /* effet personnalisé */
+    if (CLIP_OK(&clips[CLIP_SFX0 + sfx])) {                                  /* effet personnalisé */
         int slot = 0;
         for (int i = 0; i < NVOICES; i++) if (!voices[i].on) { slot = i; break; }
         Voice *v = &voices[slot];
@@ -84,7 +99,7 @@ void audio_mix(int16_t *out, int frames) {
                 int i0 = (int)v->pos;
                 if (i0 >= v->clip->n - 1) { v->on = false; continue; }
                 float fr = v->pos - (float)i0;
-                acc += ((float)v->clip->d[i0] * (1.0f - fr) + (float)v->clip->d[i0 + 1] * fr) * (0.8f / 32768.0f);
+                acc += (CLIP_S(v->clip, i0) * (1.0f - fr) + CLIP_S(v->clip, i0 + 1) * fr) * (0.8f / 32768.0f);
                 v->pos += (float)v->clip->rate * dt;
                 continue;
             }
@@ -109,7 +124,7 @@ void audio_mix(int16_t *out, int frames) {
             int i0 = (int)music_pos;
             if (i0 >= music_clip->n - 1) { music_pos = 0; i0 = 0; }
             float fr = music_pos - (float)i0;
-            acc += ((float)music_clip->d[i0] * (1.0f - fr) + (float)music_clip->d[i0 + 1] * fr) * (0.55f / 32768.0f);
+            acc += (CLIP_S(music_clip, i0) * (1.0f - fr) + CLIP_S(music_clip, i0 + 1) * fr) * (0.55f / 32768.0f);
             music_pos += (float)music_clip->rate * dt;
         } else if (music_on) {
             m_t += dt;

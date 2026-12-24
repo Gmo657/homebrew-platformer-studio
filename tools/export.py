@@ -184,6 +184,18 @@ def obj_to_tris(obj_text, mtl_text="", facing="-z", height=1.6):
     return out, note
 
 
+def compact_obj(tris):
+    """Triangles normalisés (9 flottants + couleur) -> OBJ minimal avec couleurs de sommets (3 décimales)."""
+    out, vi = ["# modèle compact (Homebrew Platformer Studio)"], 0
+    for pts, col in tris:
+        r, g, b = ((col >> 16) & 255) / 255.0, ((col >> 8) & 255) / 255.0, (col & 255) / 255.0
+        for k in range(3):
+            out.append("v %.3f %.3f %.3f %.3f %.3f %.3f" % (pts[3 * k], pts[3 * k + 1], pts[3 * k + 2], r, g, b))
+        out.append("f %d %d %d" % (vi + 1, vi + 2, vi + 3))
+        vi += 3
+    return "\n".join(out) + "\n"
+
+
 def load_character(project_dir, sc):
     p = os.path.join(project_dir, "character.obj")
     if not os.path.exists(p):
@@ -343,6 +355,27 @@ def load_game(pdir):
             "logo": g.get("logo") or None, "audio": g.get("audio") or {}}
 
 
+def mulaw_encode(arr):
+    """PCM 16 bits -> µ-law 8 bits (G.711) : 2x plus compact, accès direct conservé."""
+    out = bytearray(len(arr))
+    for i, v in enumerate(arr):
+        sign = 0x80 if v < 0 else 0
+        m = min(abs(v), 32635) + 0x84
+        e = max(0, m.bit_length() - 8)
+        out[i] = ~(sign | (e << 4) | ((m >> (e + 3)) & 15)) & 255
+    return bytes(out)
+
+
+def mulaw_decode(b):
+    res = []
+    for u in b:
+        v = ~u & 255
+        e, m = (v >> 4) & 7, v & 15
+        mag = (((m << 3) + 0x84) << e) - 0x84
+        res.append(-mag if v & 0x80 else mag)
+    return res
+
+
 def read_clips(pdir, game, warnings):
     """Sons personnalisés : audio/<slot>.pcm (int16 LE mono) + fréquence dans game.json. Retourne {slot: (rate, samples)}."""
     clips, total = {}, 0
@@ -430,16 +463,17 @@ def export(scene_path, out_path):
         "logo_runs" if lg else "0", len(lg["runs"][:LOGO_MAX_RUNS]) if lg else 0, "true" if game["timer"] else "false"))
     clips = read_clips(pdir, game, warnings)
     for slot, (rate, arr) in clips.items():
-        L.append("static const int16_t clip_%d[] = {" % slot)
-        for k in range(0, len(arr), 24):
-            L.append(" " + ",".join(str(x) for x in arr[k:k + 24]) + ",")
+        L.append("static const uint8_t clip_%d[] = {" % slot)        # µ-law 8 bits
+        mu = mulaw_encode(arr)
+        for k in range(0, len(mu), 32):
+            L.append(" " + ",".join(str(x) for x in mu[k:k + 32]) + ",")
         L.append("};")
     L.append("int level_count(void) { return %d; }" % len(game["levels"]))
     L.append("const SceneData *level_open(int i) { return (i >= 0 && i < %d) ? g_levels[i] : 0; }" % len(game["levels"]))
     L.append("const GameMeta *game_meta(void) { return &meta; }")
     L.append("void game_audio_setup(void) {")
     for slot, (rate, arr) in clips.items():
-        L.append("  audio_set_clip(%d, clip_%d, %d, %d);" % (slot, slot, len(arr), rate))
+        L.append("  audio_set_clip_mu(%d, clip_%d, %d, %d);" % (slot, slot, len(arr), rate))
     L.append("}")
     with open(os.path.join(pdir, "level.txt"), "w", encoding="utf-8") as fh:
         fh.write(texts[0])
@@ -458,3 +492,77 @@ if __name__ == "__main__":
     for w in export(scene, out):
         print("Avertissement :", w)
     print("Export OK ->", out)
+
+
+# ------------------------------------------------------------------ estimation de la mémoire
+SLOT_NAMES = {0: "Musique du titre / menu", 1: "Effet : Saut", 2: "Effet : Double saut", 3: "Effet : Pièce",
+              4: "Effet : Écrasement d'ennemi", 5: "Effet : Ressort", 6: "Effet : Chute / mort", 7: "Effet : Checkpoint", 8: "Effet : Victoire"}
+# budget prudent de données (Mo) avant risque de manquer de mémoire, par console
+MEM_BUDGET = {"3ds": ("Nintendo 3DS", 20), "3dssoft": ("Nintendo 3DS (secours)", 20), "wii": ("Wii", 40), "wiiu": ("Wii U", 64)}
+ENGINE_BASE_MB = 6.0
+
+
+def memory_report(pdir, target):
+    """Estime la mémoire des données du jeu pour une console. Retourne (lignes de texte, depasse: bool)."""
+    if target not in MEM_BUDGET:
+        return [], False
+    cname, budget = MEM_BUDGET[target]
+    game = load_game(pdir)
+    items = []                                              # (libellé, octets, catégorie)
+    for key, meta in game["audio"].items():
+        if not str(key).isdigit():
+            continue
+        path = os.path.join(pdir, "audio", "%d.pcm" % int(key))
+        if os.path.exists(path) and int(key) < CLIP_SLOTS:
+            k = int(key)
+            label = SLOT_NAMES.get(k, "Musique du niveau %d" % (k - CLIP_LEVEL0 + 1))
+            items.append((label, os.path.getsize(path) // 2, "son"))        # µ-law : 1 octet par échantillon
+    nobj = 0
+    for fn in game["levels"]:
+        try:
+            with open(os.path.join(pdir, fn), encoding="utf-8") as fh:
+                nobj += len(json.load(fh).get("objects", []))
+        except (OSError, ValueError):
+            pass
+    items.append(("Niveaux (%d niveaux, %d objets)" % (len(game["levels"]), nobj), nobj * 28 + len(game["levels"]) * 1024, "niveaux"))
+    try:
+        tris, _ = load_character(pdir, {})
+        if tris:
+            items.append(("Personnage (%d triangles)" % len(tris), len(tris) * 48, "personnage"))
+    except Exception:
+        pass
+    lg = game.get("logo")
+    if lg and lg.get("runs"):
+        items.append(("Logo du titre", len(lg["runs"][:LOGO_MAX_RUNS]) * 16, "logo"))
+    mb = lambda b: b / 1048576.0
+    total = ENGINE_BASE_MB + sum(mb(b) for _, b, _ in items)
+    lines = ["Mémoire estimée pour %s : %.1f Mo sur %d Mo de budget prudent (moteur ~%.0f Mo + données)." % (cname, total, budget, ENGINE_BASE_MB)]
+    over = total > budget
+    if total > budget * 0.8:
+        lines[0] += " ⚠ " + ("TROP ÉLEVÉ" if over else "proche de la limite")
+        target_mb = budget * 0.75
+        need = total - target_mb
+        adv, saved = [], 0.0
+        for label, b, cat in sorted(items, key=lambda x: -x[1]):
+            if saved >= need:
+                break
+            if b < 256 * 1024:
+                break
+            if cat == "son":
+                adv.append("retirez ou raccourcissez « %s » (%.1f Mo)" % (label, mb(b)))
+            elif cat == "personnage":
+                adv.append("simplifiez ou retirez le personnage importé (%.1f Mo)" % mb(b))
+            elif cat == "niveaux":
+                adv.append("réduisez le nombre de niveaux ou d'objets (%.1f Mo)" % mb(b))
+            else:
+                adv.append("retirez le logo (%.1f Mo)" % mb(b))
+            saved += mb(b)
+        if adv:
+            lines.append("Pour que ça tienne en mémoire : " + " ; ".join(adv) + ". Gain estimé : %.1f Mo." % saved)
+        else:
+            lines.append("Aucun élément ne se détache : réduisez le contenu général (niveaux, objets).")
+    else:
+        sounds = sum(b for _, b, c in items if c == "son")
+        if sounds:
+            lines[0] += " (dont sons : %.1f Mo, compressés en µ-law 8 bits)" % mb(sounds)
+    return lines, over

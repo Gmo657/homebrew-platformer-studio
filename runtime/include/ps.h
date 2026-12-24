@@ -199,6 +199,7 @@ void audio_music(bool on);
 #define CLIP_LEVEL0 9
 #define CLIP_SLOTS (CLIP_LEVEL0 + PS_MAX_LEVELS)
 void audio_set_clip(int slot, const int16_t *data, int n, int rate);
+void audio_set_clip_mu(int slot, const uint8_t *data, int n, int rate);      /* µ-law 8 bits : moitié moins de mémoire */
 void audio_clear_clips(void);
 void audio_music_slot(int slot);                /* musique en boucle : clip du slot, sinon synthèse */
 void audio_mix(int16_t *out, int frames);       /* remplit `frames` échantillons mono */
