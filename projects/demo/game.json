@@ -1,9 +1,23 @@
 {
  "title": "Demo Plateformes",
- "subtitle": "Un jeu cree avec Homebrew Platformer Studio",
+ "subtitle": "16 niveaux - tous les objets du studio",
  "levels": [
   "scene.json",
-  "level2.json"
+  "level2.json",
+  "level3.json",
+  "level4.json",
+  "level5.json",
+  "level6.json",
+  "level7.json",
+  "level8.json",
+  "level9.json",
+  "level10.json",
+  "level11.json",
+  "level12.json",
+  "level13.json",
+  "level14.json",
+  "level15.json",
+  "level16.json"
  ],
  "timer": true
 }

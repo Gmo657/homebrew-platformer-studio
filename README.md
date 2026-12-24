@@ -48,6 +48,7 @@
 
 ## 🆕 Nouveautés
 
+- **Démo de 16 niveaux** qui utilise tous les objets du studio (voir plus bas).
 - **Menu tactile (3DS)** : l'écran du bas affiche de vrais boutons (jouer, niveaux, pause, reprendre, recommencer, chrono, menu). Le jeu reste jouable aux boutons.
 - **Personnages avec textures** : importez un `.obj` + `.mtl` + image (`.png`/`.jpg`), ou un `.glb`/`.gltf` texturé. Le moteur dessine des triangles unis : la texture est « cuite » en couleurs et les zones les plus contrastées sont subdivisées dans la limite de 1500 triangles. Sélectionnez tous les fichiers d'un coup.
 - **Clés et portes** : ramassez toutes les clés d'un niveau pour ouvrir ses portes (pastilles de clés dans le HUD).
@@ -78,7 +79,28 @@ cd homebrew-platformer-studio
 python3 studio.py        # ouvre l'éditeur sur http://127.0.0.1:8765
 ```
 
-Rien d'autre n'est nécessaire pour créer et tester des niveaux. Un projet de démonstration (`projects/demo`, 2 niveaux) est fourni.
+Rien d'autre n'est nécessaire pour créer et tester des niveaux. Un projet de démonstration complet (`projects/demo`, **16 niveaux**) est fourni :
+
+| Niveau | Thème | Objets mis en avant |
+|---|---|---|
+| 1 | Premiers pas | plateformes, pièces |
+| 2 | Ressorts | ressorts, checkpoint |
+| 3 | Gardiens | ennemis |
+| 4 | Navettes | plateformes mobiles |
+| 5 | Lave | zones dangereuses |
+| 6 | Points de passage | checkpoints en série |
+| 7 | Sables mouvants | plateformes fragiles |
+| 8 | Turbo | tapis d'accélération |
+| 9 | Portails | portails liés (îlots isolés) |
+| 10 | La clé d'or | clé + porte |
+| 11 | Ciel d'hiver | fragiles, tapis, ennemi, ressort |
+| 12 | La tour | montée verticale, ressorts |
+| 13 | Deux serrures | deux clés, deux portes |
+| 14 | Course folle | tapis, fragiles, ennemis, danger |
+| 15 | Volcan | lave, navettes, fragiles, ressort |
+| 16 | Grand final | tout, y compris clé + porte et portails |
+
+Ils sont générés par `python3 tools/make_demo.py` (écarts de saut vérifiés), puis `python3 tools/export.py demo`. Modifiez-les librement dans l'éditeur.
 
 ### Workflow
 
