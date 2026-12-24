@@ -55,8 +55,9 @@
 
 ## 🆕 Nouveautés
 
-- **Jusqu'à 64 niveaux** par jeu (au lieu de 16). Seules les musiques personnalisées par niveau restent limitées aux 16 premiers niveaux ; les suivants utilisent la musique intégrée. Les anciennes sauvegardes de records sont ignorées (nouveau format).
-- **Éditeur remanié** : palette d'objets avec icônes et groupes (terrain, objets, dangers, repères), barre d'actions plus claire, sections du panneau de droite repliables (état mémorisé), liste de niveaux défilante avec compteur.
+- **Jusqu'à 64 niveaux** par jeu (au lieu de 16), chacun avec sa propre musique possible. Les anciennes sauvegardes de records sont ignorées (nouveau format).
+- **Sons sans limite imposée** : plus de durée maximale (avant : 60 s / 3 s), plus de plafond de 4,8 Mo ; l'export avertit seulement si le total dépasse environ 24 Mo (risque de manquer de mémoire sur 3DS/Wii). Musiques importées en 22 kHz mono, effets en 32 kHz.
+- **Éditeur remanié** : palette d'objets avec icônes et groupes (terrain, objets, dangers, repères), barre d'actions plus claire (bouton « 3DS (secours) » rangé dans le menu ⋯), icônes sur les boutons, les boutons de compilation et chaque section du panneau de droite, sections du panneau de droite repliables (état mémorisé), liste de niveaux défilante avec compteur.
 - **Icônes** : l'icône et la bannière générées par défaut sont redessinées (soleil, nuages, collines, plateforme, pièce, héros à casquette, drapeau).
 - **Démo de 16 niveaux** qui utilise tous les objets du studio (voir plus bas).
 - **Menu tactile (3DS)** : l'écran du bas affiche de vrais boutons (jouer, niveaux, pause, reprendre, recommencer, chrono, menu). Le jeu reste jouable aux boutons.
@@ -273,7 +274,7 @@ Sur téléphone ou tablette (aperçu et export `.html`) : moitié gauche = stick
 - Pas de textures en jeu (elles sont cuites en couleurs à l'import), personnages limités à 1500 triangles.
 - Wii : pas de bannière de chaîne (WAD).
 - Les accents sont retirés des noms (la police intégrée est en majuscules sans accents).
-- Sons : 60 s max pour une musique (16 kHz mono), 3 s pour un effet, environ 4,8 Mo au total.
+- Sons : aucune durée maximale imposée ; au-delà d'environ 24 Mo de sons au total, l'export avertit (risque de manquer de mémoire sur 3DS/Wii).
 
 ## 🗺️ Feuille de route
 

@@ -76,7 +76,6 @@ typedef struct {
 /* ---------- Jeu complet : titre, logo, liste de niveaux ----------
  * Les données viennent de generated/scene_data.c (consoles) ou de game.txt (web, via src/game_load.c). */
 #define PS_MAX_LEVELS 64          /* niveaux par jeu */
-#define PS_CLIP_LEVELS 16         /* niveaux pouvant avoir une musique personnalisée */
 typedef struct { short x, y, w; uint32_t color; } LogoRun;          /* bande horizontale de pixels du logo */
 typedef struct {
     const char *title, *subtitle;
@@ -198,7 +197,7 @@ void audio_music(bool on);
 #define CLIP_TITLE 0
 #define CLIP_SFX0  1
 #define CLIP_LEVEL0 9
-#define CLIP_SLOTS (CLIP_LEVEL0 + PS_CLIP_LEVELS)
+#define CLIP_SLOTS (CLIP_LEVEL0 + PS_MAX_LEVELS)
 void audio_set_clip(int slot, const int16_t *data, int n, int rate);
 void audio_clear_clips(void);
 void audio_music_slot(int slot);                /* musique en boucle : clip du slot, sinon synthèse */

@@ -572,11 +572,11 @@ async function importLogo(file) {
 }
 // décodage audio du navigateur (MP3, WAV, OGG, M4A…) -> PCM 16 bits mono à la fréquence voulue
 async function importSound(slot, file) {
-  const music = slot === 0 || slot >= 9, rate = music ? 16000 : 32000, maxSec = music ? 60 : 3;
+  const music = slot === 0 || slot >= 9, rate = music ? 22050 : 32000;            // plus de durée maximale
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     const buf = await ctx.decodeAudioData(await file.arrayBuffer()); ctx.close();
-    const sec = Math.min(buf.duration, maxSec), n = Math.max(2, Math.ceil(sec * rate));
+    const sec = buf.duration, n = Math.max(2, Math.ceil(sec * rate));
     const off = new OfflineAudioContext(1, n, rate), src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
     const data = (await off.startRendering()).getChannelData(0), pcm = new Int16Array(n);
     let peak = 0.0001; for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(data[i]));
@@ -586,7 +586,7 @@ async function importSound(slot, file) {
     const u8 = new Uint8Array(pcm.buffer); let bin = ""; for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
     const r = await api("audio", { slot, rate, name: file.name.replace(/\.[^.]+$/, ""), pcm: btoa(bin) });
     if (!r.ok) return log("✘ " + r.error);
-    log(`✔ Son ajouté (${sec.toFixed(1)} s${buf.duration > maxSec ? ", coupé à " + maxSec + " s" : ""}).`); await loadGame();
+    log(`✔ Son ajouté (${sec.toFixed(1)} s, ${(n * 2 / 1048576).toFixed(1)} Mo).` + (n * 2 > 12 * 1048576 ? " ⚠ Très long : sur 3DS/Wii, un gros son peut manquer de mémoire." : "")); await loadGame();
   } catch (e) { log("✘ Fichier audio illisible : " + e.message); }
 }
 let previewCtx = null;
@@ -599,7 +599,7 @@ async function previewSound(slot) {
 }
 function renderSounds() {
   const box = $("#sounds"); box.innerHTML = "";
-  const rows = [[0, "Musique du titre / menu"], ...(curLevel < 16 ? [[9 + curLevel, `Musique du niveau ${curLevel + 1}`]] : []), ...SLOT_FX.map((n, i) => [1 + i, "Effet : " + n])];
+  const rows = [[0, "Musique du titre / menu"], [9 + curLevel, `Musique du niveau ${curLevel + 1}`], ...SLOT_FX.map((n, i) => [1 + i, "Effet : " + n])];
   for (const [slot, label] of rows) {
     const a = gameInfo.audio[slot], d = document.createElement("div"); d.className = "snd";
     d.innerHTML = `<b></b><span><button class="pl" title="Écouter">▶</button> <button class="cl" title="Retirer">✕</button></span><input type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a"><span class="st"></span>`;
@@ -675,7 +675,7 @@ bindSettings(); bindGame(); resize(); load();
   };
   document.querySelectorAll("aside h3").forEach((h) => {
     const key = h.textContent.trim();
-    if (key === "Objet") return;                                   // l'inspecteur reste toujours ouvert
+    if (key.endsWith("Objet")) return;                                   // l'inspecteur reste toujours ouvert
     apply(h, !!st[key]);
     h.title = "Replier / déplier";
     h.addEventListener("click", () => {

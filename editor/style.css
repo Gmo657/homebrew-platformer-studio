@@ -62,3 +62,8 @@ aside h3 { cursor: pointer; user-select: none; display: flex; justify-content: s
 aside h3::after { content: "▾"; color: #6f7a92; }
 aside h3.closed::after { content: "▸"; }
 aside .fold { display: none; }
+
+details.more { position: relative; }
+details.more > summary { list-style: none; cursor: pointer; padding: 3px 8px; border: 1px solid #55607a; border-radius: 4px; background: #3b4252; color: #aab; font-size: 12px; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more[open] > button { position: absolute; top: 28px; left: 0; z-index: 5; white-space: nowrap; }

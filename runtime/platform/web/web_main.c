@@ -6,7 +6,7 @@
 
 #define EXPORT(n) __attribute__((export_name(n)))
 #define LEVEL_CAP (1 << 20)
-#define CLIP_POOL 2400000
+#define CLIP_POOL 24000000      /* ~48 Mo de sons personnalisés dans l'aperçu */
 
 void *memset(void *d, int v, size_t n) { unsigned char *p = d; while (n--) *p++ = (unsigned char)v; return d; }
 void *memcpy(void *d, const void *s, size_t n) { unsigned char *p = d; const unsigned char *q = s; while (n--) *p++ = *q++; return d; }
