@@ -572,11 +572,14 @@ async function importLogo(file) {
 }
 // décodage audio du navigateur (MP3, WAV, OGG, M4A…) -> PCM 16 bits mono à la fréquence voulue
 async function importSound(slot, file) {
-  const music = slot === 0 || slot >= 9, rate = music ? 22050 : 32000;            // plus de durée maximale
+  const music = slot === 0 || slot >= 9;
+  let rate = music ? 22050 : 32000;                                    // plus de durée maximale ; la fréquence s'adapte à la durée (compaction)
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     const buf = await ctx.decodeAudioData(await file.arrayBuffer()); ctx.close();
-    const sec = buf.duration, n = Math.max(2, Math.ceil(sec * rate));
+    const sec = buf.duration;
+    if (music) rate = sec <= 90 ? 22050 : sec <= 180 ? 16000 : sec <= 360 ? 12000 : 8000; else if (sec > 10) rate = 22050;
+    const n = Math.max(2, Math.ceil(sec * rate));
     const off = new OfflineAudioContext(1, n, rate), src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
     const data = (await off.startRendering()).getChannelData(0), pcm = new Int16Array(n);
     let peak = 0.0001; for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(data[i]));
@@ -586,7 +589,7 @@ async function importSound(slot, file) {
     const u8 = new Uint8Array(pcm.buffer); let bin = ""; for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
     const r = await api("audio", { slot, rate, name: file.name.replace(/\.[^.]+$/, ""), pcm: btoa(bin) });
     if (!r.ok) return log("✘ " + r.error);
-    log(`✔ Son ajouté (${sec.toFixed(1)} s, ${(n * 2 / 1048576).toFixed(1)} Mo).` + (n * 2 > 12 * 1048576 ? " ⚠ Très long : sur 3DS/Wii, un gros son peut manquer de mémoire." : "")); await loadGame();
+    log(`✔ Son ajouté (${sec.toFixed(1)} s, ${(rate / 1000).toFixed(1)} kHz mono, ${(n / 1048576).toFixed(1)} Mo une fois compacté).` + (n > 12 * 1048576 ? " ⚠ Très long : sur 3DS/Wii, un gros son peut manquer de mémoire." : "")); await loadGame();
   } catch (e) { log("✘ Fichier audio illisible : " + e.message); }
 }
 let previewCtx = null;

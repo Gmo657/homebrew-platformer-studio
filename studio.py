@@ -324,6 +324,8 @@ def asset_path(name, key):
 def do_build(name, target):
     warnings = do_export(name)
     log = ["Export du niveau : OK"] + ["Avertissement : " + w for w in warnings]
+    mem_lines, _over = exporter.memory_report(project_dir(name), target)
+    log += mem_lines
     if target == "host":
         code, out = run(["make", "-f", "Makefile.host"], RUNTIME)
         return code == 0, "\n".join(log) + "\n" + out, None
@@ -416,16 +418,13 @@ def save_assets(name, data):
 
 def save_character(name, obj, mtl):
     d = project_dir(name)
-    ok_tris, note = exporter.obj_to_tris(obj, mtl or "", "-z", 1.6)       # validation + simplification automatique
+    ok_tris, note = exporter.obj_to_tris(obj, mtl or "", "-z", 1.0)       # validation + simplification + normalisation
     if not ok_tris:
         return False, note or "Modèle vide.", 0, None
-    with open(os.path.join(d, "character.obj"), "w", encoding="utf-8") as f:
-        f.write(obj)
+    with open(os.path.join(d, "character.obj"), "w", encoding="utf-8") as f:       # forme compacte : <= 1500 triangles, couleurs intégrées
+        f.write(exporter.compact_obj(ok_tris))
     mp = os.path.join(d, "character.mtl")
-    if mtl:
-        with open(mp, "w", encoding="utf-8") as f:
-            f.write(mtl)
-    elif os.path.exists(mp):
+    if os.path.exists(mp):
         os.remove(mp)
     return True, None, len(ok_tris), note
 

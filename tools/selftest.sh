@@ -46,6 +46,18 @@ ls "$SAVE"*.sav >/dev/null 2>&1 || fail "fichier de sauvegarde non créé"
 ./ps_host 2 /tmp/m.ppm 0 "" menu | grep -q "niveaux=16" || fail "menu"
 
 cd "$ROOT"
+echo "== audio µ-law (clip compact = clip PCM)"
+python3 - <<'PY' || fail "génération clip.h"
+import math, sys
+sys.path.insert(0, "tools")
+import export as ex
+pcm = [int(18000 * math.sin(i * 0.12)) for i in range(6000)]
+mu = ex.mulaw_encode(pcm)
+dec = ex.mulaw_decode(mu)
+open("/tmp/clip.h", "w").write("#define CLIP_N %d\nstatic const unsigned char CLIP_MU[] = {%s};\nstatic const short CLIP_PCM[] = {%s};\n" % (len(pcm), ",".join(map(str, mu)), ",".join(map(str, dec))))
+PY
+( cd runtime && gcc -O1 -Wall -Wextra -Werror -std=gnu11 -Iinclude -I/tmp tests/test_audio.c src/audio.c -o /tmp/ps_audio -lm && /tmp/ps_audio ) || fail "audio µ-law"
+
 echo "== plus de 16 niveaux (40 niveaux, pages du menu tactile)"
 rm -rf projects/_big && python3 - <<'PY' || fail "projet 40 niveaux"
 import json, shutil
@@ -66,6 +78,7 @@ rm -rf projects/_big; python3 tools/export.py demo >/dev/null
 echo "== import de personnages"
 python3 tools/make_demo.py >/dev/null || fail "génération de la démo"
 python3 tools/test_meshimport.py >/dev/null || fail "import de personnages"
+python3 tools/test_compact.py >/dev/null || fail "compaction / rapport mémoire"
 
 if command -v clang >/dev/null && command -v wasm-ld >/dev/null; then
   echo "== WebAssembly"
