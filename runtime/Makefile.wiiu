@@ -11,7 +11,7 @@ ARCH    := -mcpu=750 -meabi -mhard-float
 CFLAGS  := -g -Wall -O2 -ffunction-sections -std=gnu11 $(ARCH) \
            -D__WIIU__ -D__WUT__ -DPS_SAVE_DIR='"fs:/vol/external01/"' -DPS_RESET_NAME='"MINUS"' -Iinclude -I$(WUT_ROOT)/include
 LDFLAGS := -g $(ARCH) $(RPXSPECS) -Wl,-Map,$(BUILD)/$(TARGET).map
-LIBS    := -L$(WUT_ROOT)/lib -lwhb -lwut -lm
+LIBS    := -L$(WUT_ROOT)/lib -lwut -lm
 
 SRC := src/render.c src/gfx_soft.c src/scene_load.c src/audio.c src/game.c src/app.c platform/wiiu/main_wiiu.c platform/wiiu/audio_none.c generated/scene_data.c
 OBJ := $(patsubst %.c,$(BUILD)/%.o,$(SRC))

@@ -63,7 +63,7 @@
 ## 🛠️ Dépannage console
 
 - **3DS : plantage au démarrage** : le journal `sdmc:/3ds/hps_log.txt` indique la dernière étape atteinte. Essayez aussi la version « secours » : `make -f Makefile.3ds SOFT=1`.
-- **Wii U : `undefined reference to WHBProc...`** : la bibliothèque `-lwhb` est requise (déjà dans `Makefile.wiiu`).
+- **Wii U : `cannot find -lwhb`** : corrigé, le projet n'utilise plus `libwhb` (boucle ProcUI intégrée). Si vous voyez encore ce message, mettez à jour le `Makefile.wiiu`.
 - **Wii : `implicit declaration of gettime`** : l'en-tête `ogc/lwp_watchdog.h` est inclus explicitement (nécessaire avec les compilateurs récents).
 - Une erreur de compilation ? Ouvrez une issue avec la sortie complète de `make`.
 
