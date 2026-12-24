@@ -43,10 +43,11 @@ echo "== sauvegarde : le record est relu après redémarrage"
 rm -f "$SAVE"*.sav
 ./ps_host 2 /tmp/w.ppm 0 "" win >/dev/null
 ls "$SAVE"*.sav >/dev/null 2>&1 || fail "fichier de sauvegarde non créé"
-./ps_host 2 /tmp/m.ppm 0 "" menu | grep -q "niveaux=2" || fail "menu"
+./ps_host 2 /tmp/m.ppm 0 "" menu | grep -q "niveaux=16" || fail "menu"
 
 cd "$ROOT"
 echo "== import de personnages"
+python3 tools/make_demo.py >/dev/null || fail "génération de la démo"
 python3 tools/test_meshimport.py >/dev/null || fail "import de personnages"
 
 if command -v clang >/dev/null && command -v wasm-ld >/dev/null; then

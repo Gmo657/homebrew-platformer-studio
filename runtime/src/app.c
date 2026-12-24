@@ -474,8 +474,10 @@ int app_ui_buttons(const App *a, UiBtn *o, int max) {
     if (a->screen == 0) { B(50, 78, 220, 56, UI_PLAY, "JOUER"); B(50, 150, 220, 40, UI_CREDITS, "CREDITS"); }
     else if (a->screen == 3) B(50, 170, 220, 48, UI_BACK, "RETOUR");
     else if (a->screen == 1) {
-        int cols = ui_cols(a->nlev), w = (UI_W - 16 - (cols - 1) * 8) / cols, h = 44;
-        for (int i = 0; i < a->nlev; i++) B(8 + (i % cols) * (w + 8), 30 + (i / cols) * (h + 8), w, h, UI_LEVEL0 + i, 0);
+        int cols = ui_cols(a->nlev), w = (UI_W - 16 - (cols - 1) * 8) / cols;
+        int rows = (a->nlev + cols - 1) / cols, h = (172 - (rows - 1) * 6) / rows;      /* les rangées tiennent au-dessus de RETOUR (y=208) */
+        if (h > 44) h = 44;
+        for (int i = 0; i < a->nlev; i++) B(8 + (i % cols) * (w + 8), 30 + (i / cols) * (h + 6), w, h, UI_LEVEL0 + i, 0);
         B(8, 208, 100, 26, UI_BACK, "RETOUR");
     } else if (a->paused) {
         B(50, 34, 220, 40, UI_RESUME, "REPRENDRE"); B(50, 82, 220, 40, UI_RESTART, "RECOMMENCER");

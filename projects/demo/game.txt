@@ -1,52 +1,440 @@
 title Demo Plateformes
-subtitle Un jeu cree avec Homebrew Platformer Studio
+subtitle 16 niveaux - tous les objets du studio
 timer 1
 @level
-name Demo Plateformes
+name Premiers pas
 sky 7EC8F0
-camera 8.2 24 60 1
-start 0 0 0
-box 0 -0.5 0 8 1 8 5DB04A
-box 0 -0.5 -8 3 1 3 D9A44A
-box 4 0 -12 3 1 3 D9A44A
-box 9 0.5 -12 3 1 3 D9A44A
-box 14 1.5 -10 4 1 4 C0603A
-box 14 2.5 -4 8 1 3 5DB04A
-box 14 3.5 3 2 1 2 D9A44A
-box 14 4.5 8 2 1 2 D9A44A
-box 8 5.5 10 8 1 6 5DB04A
-box -1 5.5 10 2 6 2 8A8A9A
-coin 0 1 -8
-coin 4 1.5 -12
-coin 9 2 -12
-coin 14 3.2 -10
-coin 14 4.2 -4
-coin 14 5.2 3
-coin 10 7 10
-enemy 14 3 -4 0 0 2.5
-enemy 8 6 10 2.5 0 0
-goal 5 6 10
-checkpoint 14 3 -4
-spring 0 0 -3
-mover -4 0.5 -12 3 0.6 3 8A8AD0 0 0 5 1
-hazard 9 -0.2 -8 3 0.4 3 D02020
+camera 8.5 24 60 1
+box 0 -0.5 -4 8 1 8 5DB04A
+start 0 0 -2
+coin 0 1.3 -5.6
+coin 0 1.3 -4
+coin 0 1.3 -2.4
+box -1.5 -0.5 -12.5 5 1 5 5DB04A
+coin -1.5 1.3 -14.1
+coin -1.5 1.3 -12.5
+coin -1.5 1.3 -10.9
+box 0 -0.5 -19.5 5 1 5 5DB04A
+coin 0 1.3 -21.1
+coin 0 1.3 -19.5
+coin 0 1.3 -17.9
+box -1.5 -0.5 -26.5 5 1 5 5DB04A
+coin -1.5 1.3 -28.1
+coin -1.5 1.3 -26.5
+coin -1.5 1.3 -24.9
+box 0 -0.5 -33.5 5 1 5 5DB04A
+coin 0 1.3 -35.1
+coin 0 1.3 -33.5
+coin 0 1.3 -31.9
+box 0 -0.5 -41.2 6 1 6 5DB04A
+goal 0 0 -41.2
+@level
+name Ressorts
+sky 9BD7F5
+camera 8.5 24 60 1
+box 0 -0.5 -4 8 1 8 5DB04A
+start 0 0 -2
+box 0 -0.5 -10 4 1 4 9A9AA8
+spring 0 0 -10
+box 0 4 -16.9 6 1 5 5DB04A
+coin 0 5.8 -18.5
+coin 0 5.8 -16.9
+coin 0 5.8 -15.3
+box 0 4 -21.4 4 1 4 9A9AA8
+spring 0 4.5 -21.4
+box 0 9 -28.3 6 1 5 5DB04A
+coin 0 10.8 -30.7
+coin 0 10.8 -29.1
+coin 0 10.8 -27.5
+coin 0 10.8 -25.9
+box 0 9 -35.3 5 1 5 E3C77A
+checkpoint 0 9.5 -35.3
+box 0 9 -39.8 4 1 4 E3C77A
+spring 0 9.5 -39.8
+box 0 14.5 -47.2 6 1 6 5DB04A
+goal 0 15 -47.2
+@level
+name Gardiens
+sky A9DDF6
+camera 8.5 24 60 1
+box 0 -0.5 -4 8 1 8 5DB04A
+start 0 0 -2
+box 0 -0.5 -15.2 7 1 10 5DB04A
+enemy 0 0 -15.2 0 0 3
+coin 2.4 1.3 -16.8
+coin 2.4 1.3 -15.2
+coin 2.4 1.3 -13.6
+box 0 -0.5 -27.4 7 1 10 5DB04A
+enemy 0 0 -27.4 0 0 3
+coin 2.4 1.3 -29
+coin 2.4 1.3 -27.4
+coin 2.4 1.3 -25.8
+box 0 -0.5 -39.6 7 1 10 5DB04A
+enemy 0 0 -39.6 0 0 3
+coin 2.4 1.3 -41.2
+coin 2.4 1.3 -39.6
+coin 2.4 1.3 -38
+box 0 -0.5 -51.8 9 1 10 9A9AA8
+checkpoint 0 0 -47.8
+enemy -2 0 -51.8 4 0 0
+enemy 2 0 -53.8 -3 0 0
+box 0 -0.5 -62 6 1 6 5DB04A
+goal 0 0 -62
+@level
+name Navettes
+sky 8FD3F7
+camera 8.5 24 60 1
+box 0 -0.5 -3 6 1 6 5DB04A
+start 0 0 -1.5
+mover 0 -0.3 -10 3 0.6 3 8A8AD0 0 0 2.5 0.9
+box 0 -0.5 -16 5 1 4 5DB04A
+coin 0 1.3 -16.8
+coin 0 1.3 -15.2
+mover 0 -0.3 -22 3 0.6 3 8A8AD0 0 0 2.5 1.05
+box 0 -0.5 -28 5 1 4 5DB04A
+coin 0 1.3 -28.8
+coin 0 1.3 -27.2
+mover 0 -0.3 -34 3 0.6 3 8A8AD0 0 0 2.5 1.2
+box 0 -0.5 -40 5 1 4 5DB04A
+coin 0 1.3 -40.8
+coin 0 1.3 -39.2
+box 0 -0.5 -46.2 5 1 4 E3C77A
+checkpoint 0 0 -46.2
+mover 0 -0.3 -52.2 3 0.6 3 8A8AD0 0 0 2.5 1.3
+box 0 -0.5 -59.2 6 1 6 5DB04A
+goal 0 0 -59.2
+@level
+name Lave
+sky F4B27A
+camera 9 26 60 1
+box 0 -0.5 -3 8 1 6 6B4A4A
+start 0 0 -1.5
+box 0 -0.5 -14.2 7 1 12 6B4A4A
+hazard 2 0 -11.7 3 0.4 3 D02020
+hazard -2 0 -16.7 3 0.4 3 D02020
+coin -2 1.3 -15.8
+coin -2 1.3 -14.2
+coin -2 1.3 -12.6
+box 0 -0.5 -28.4 7 1 12 6B4A4A
+hazard -2 0 -25.9 3 0.4 3 D02020
+hazard 2 0 -30.9 3 0.4 3 D02020
+coin 2 1.3 -30
+coin 2 1.3 -28.4
+coin 2 1.3 -26.8
+box 0 -0.5 -42.6 7 1 12 6B4A4A
+hazard 2 0 -40.1 3 0.4 3 D02020
+hazard -2 0 -45.1 3 0.4 3 D02020
+coin -2 1.3 -44.2
+coin -2 1.3 -42.6
+coin -2 1.3 -41
+box 0 -0.5 -53.8 6 1 6 9A9AA8
+checkpoint 0 0 -53.8
+box 0 -0.5 -62 7 1 6 6B4A4A
+goal 0 0 -62
+@level
+name Points de passage
+sky 7EC8F0
+camera 8.5 24 60 1
+box 0 -0.5 -4 8 1 8 5DB04A
+start 0 0 -2
+box 0 -0.5 -12.65 4.5 1 4.5 5DB04A
+coin 0 1.3 -13.45
+coin 0 1.3 -11.85
+box 2 -0.5 -19.85 4.5 1 4.5 5DB04A
+coin 2 1.3 -20.65
+coin 2 1.3 -19.05
+box 1 -0.5 -27.35 4.5 1 4.5 5DB04A
+coin 1 1.3 -28.15
+coin 1 1.3 -26.55
+box 1 -0.5 -34.3 6 1 5 E3C77A
+checkpoint 1 0 -34.3
+box 1 -0.5 -41.45 4.5 1 4.5 5DB04A
+coin 1 1.3 -42.25
+coin 1 1.3 -40.65
+box 3 -0.5 -48.65 4.5 1 4.5 5DB04A
+coin 3 1.3 -49.45
+coin 3 1.3 -47.85
+box 2 -0.5 -56.15 4.5 1 4.5 5DB04A
+coin 2 1.3 -56.95
+coin 2 1.3 -55.35
+box 2 -0.5 -63.1 6 1 5 E3C77A
+checkpoint 2 0 -63.1
+box 2 -0.5 -70.25 4.5 1 4.5 5DB04A
+coin 2 1.3 -71.05
+coin 2 1.3 -69.45
+box 4 -0.5 -77.45 4.5 1 4.5 5DB04A
+coin 4 1.3 -78.25
+coin 4 1.3 -76.65
+box 3 -0.5 -84.95 4.5 1 4.5 5DB04A
+coin 3 1.3 -85.75
+coin 3 1.3 -84.15
+box 3 -0.5 -91.9 6 1 5 E3C77A
+checkpoint 3 0 -91.9
+box 3 -0.5 -99.6 6 1 6 5DB04A
+goal 3 0 -99.6
+@level
+name Sables mouvants
+sky F7DDA0
+camera 8.5 24 60 1
+box 0 -0.5 -3 7 1 6 E3C77A
+start 0 0 -1.5
+crumble 0 -0.3 -8.5 3 0.6 3 C89B5A
+crumble 0 -0.3 -12.7 3 0.6 3 C89B5A
+crumble 0 -0.3 -16.9 3 0.6 3 C89B5A
+crumble 0 -0.3 -21.1 3 0.6 3 C89B5A
+crumble 0 -0.3 -25.3 3 0.6 3 C89B5A
+coin 0 1.2 -8.5
+coin 0 1.2 -12.7
+coin 0 1.2 -16.9
+coin 0 1.2 -21.1
+coin 0 1.2 -25.3
+box 0 -0.5 -30.5 6 1 5 E3C77A
+checkpoint 0 0 -30.5
+crumble 0 -0.3 -34.5 3 0.6 3 C89B5A
+crumble 0 -0.3 -38.7 3 0.6 3 C89B5A
+crumble 0 -0.3 -42.9 3 0.6 3 C89B5A
+crumble 0 -0.3 -47.1 3 0.6 3 C89B5A
+crumble 0 -0.3 -51.3 3 0.6 3 C89B5A
+coin 0 1.2 -34.5
+coin 0 1.2 -38.7
+coin 0 1.2 -42.9
+coin 0 1.2 -47.1
+coin 0 1.2 -51.3
+box 0 -0.5 -56.5 6 1 5 E3C77A
+checkpoint 0 0 -56.5
+crumble 0 -0.3 -60.5 3 0.6 3 C89B5A
+crumble 0 -0.3 -64.7 3 0.6 3 C89B5A
+crumble 0 -0.3 -68.9 3 0.6 3 C89B5A
+crumble 0 -0.3 -73.1 3 0.6 3 C89B5A
+crumble 0 -0.3 -77.3 3 0.6 3 C89B5A
+coin 0 1.2 -60.5
+coin 0 1.2 -64.7
+coin 0 1.2 -68.9
+coin 0 1.2 -73.1
+coin 0 1.2 -77.3
+box 0 -0.5 -82.5 6 1 5 E3C77A
+box 0 -0.5 -89.4 7 1 6 E3C77A
+goal 0 0 -89.4
+@level
+name Turbo
+sky BDE6FF
+camera 10 22 60 1
+box 0 -0.5 -3 6 1 6 9A9AA8
+start 0 0 -1.5
+box 0 -0.5 -10 5 1 8 9A9AA8
+boost 0 0 -10 0
+coin 0 1.3 -11.6
+coin 0 1.3 -10
+coin 0 1.3 -8.4
+box 0 -0.5 -23 5 1 6 9A9AA8
+coin 0 1.3 -23.8
+coin 0 1.3 -22.2
+box 0 -0.5 -30 5 1 8 9A9AA8
+boost 0 0 -30 0
+box 0 -0.5 -45 6 1 6 7FD6B0
+checkpoint 0 0 -45
+box 0 -0.5 -52 5 1 8 9A9AA8
+boost 0 0 -52 0
+box 0 -0.5 -67 7 1 6 7FD6B0
+goal 0 0 -67
+@level
+name Portails
+sky 3B3F8F
+camera 9 26 60 1
+box 0 -0.5 -3 7 1 6 4A4A86
+start 0 0 -1.5
+box 0 -0.5 -8.5 5 1 5 4A4A86
+portal 0 0 -8.5 1
+box 0 1.5 -34 6 1 6 6A6AC0
+portal 0 2 -35 1
+coin -1.6 3.3 -34
+coin 0 3.3 -34
+coin 1.6 3.3 -34
+box 0 1.5 -41.9 5 1 5 4A4A86
+portal 0 2 -41.9 2
+box 8 0.5 -69.4 6 1 6 6A6AC0
+portal 8 1 -70.4 2
+checkpoint 8 1 -67.9
+box 8 0.5 -77.8 6 1 6 4A4A86
+goal 8 1 -77.8
+@level
+name La cle d'or
+sky 9BD7F5
+camera 8.5 24 60 1
+box 0 -0.5 -4 8 1 8 5DB04A
+start 0 0 -2
+box 0 -0.5 -13.2 6 1 6 5DB04A
+box 7.4 -0.5 -13.2 4 1 4 9A9AA8
+key 7.4 1.2 -13.2
+box 0 -0.5 -23.4 3 1 10 B98A56
+door 0 3 -23.4 3.6 6 0.5 D4A82A
+box 0 -0.5 -33.6 6 1 6 5DB04A
+goal 0 0 -33.6
 @level
 name Ciel d'hiver
 sky BFE3F5
 camera 9 26 60 1
-start 0 0 0
-box 0 -0.5 0 7 1 7 E8F4FA
-box 0 -0.5 -8 3 1 3 D7ECF7
-coin 0 1.1 -8
-box 0 0.1 -12 3 1 3 9FD3EA
-coin 0 1.7 -12
-box 0 0.7 -16 3 1 3 D7ECF7
-coin 0 2.3 -16
-box 0 1.3 -20 3 1 3 9FD3EA
-coin 0 2.9 -20
-box 0 1.9 -24 3 1 3 D7ECF7
-coin 0 3.5 -24
-box 0 2.5 -28 3 1 3 9FD3EA
-coin 0 4.1 -28
-enemy 0 3 -20 1.5 0 0
-goal 0 3.1 -24
+box 0 -0.5 -3.5 7 1 7 E8F4FA
+start 0 0 -1.75
+box 0 -0.5 -11.9 5 1 5 F4F8FF
+crumble 0 -0.3 -15.9 3 0.6 3 E8F4FA
+crumble 0 -0.3 -20.1 3 0.6 3 E8F4FA
+crumble 0 -0.3 -24.3 3 0.6 3 E8F4FA
+coin 0 1.2 -15.9
+coin 0 1.2 -20.1
+coin 0 1.2 -24.3
+box 0 -0.5 -30.2 6 1 6 F4F8FF
+checkpoint 0 0 -30.2
+boost 0 0 -30.2 0
+box 0 -0.5 -45.2 6 1 8 E8F4FA
+enemy 0 0 -45.2 2.5 0 0
+coin 0 1.3 -46.8
+coin 0 1.3 -45.2
+coin 0 1.3 -43.6
+box 0 -0.5 -51.2 4 1 4 F4F8FF
+spring 0 0 -51.2
+box 0 4.5 -58.6 6 1 6 F4F8FF
+goal 0 5 -58.6
+@level
+name La tour
+sky CFE6FF
+camera 10 32 60 1
+box 0 -0.5 -3 6 1 6 9A9AA8
+start 0 0 -1.5
+box -1.8 0.6 -10.2 4 1 4 B98A56
+coin -1.8 2.4 -10.2
+box 0 1.7 -16.4 4 1 4 9A9AA8
+coin 0 3.5 -16.4
+box -1.8 2.8 -22.6 4 1 4 B98A56
+coin -1.8 4.6 -22.6
+checkpoint -1.8 3.3 -22.6
+box 0 3.9 -28.8 4 1 4 9A9AA8
+coin 0 5.7 -28.8
+box -1.8 5 -35 4 1 4 B98A56
+coin -1.8 6.8 -35
+box 0 6.1 -41.2 4 1 4 9A9AA8
+coin 0 7.9 -41.2
+box 0 6.1 -45.2 4 1 4 E3C77A
+spring 0 6.6 -45.2
+box 0 11.1 -52.1 5 1 5 7FD6B0
+checkpoint 0 11.6 -52.1
+box 0 11.1 -56.6 4 1 4 E3C77A
+spring 0 11.6 -56.6
+box 0 16.1 -64 6 1 6 7FD6B0
+goal 0 16.6 -64
+@level
+name Deux serrures
+sky 8FA8D8
+camera 8.5 24 60 1
+box 0 -0.5 -4 8 1 8 5DB04A
+start 0 0 -2
+box 0 -0.5 -13.2 6 1 6 9A9AA8
+box 7.4 -0.5 -13.2 4 1 4 9A9AA8
+key 7.4 1.2 -13.2
+box 0 -0.5 -22.4 3 1 8 B98A56
+door 0 3 -22.4 3.6 6 0.5 D4A82A
+box 0 -0.5 -31.6 6 1 6 9A9AA8
+box -7.4 -0.5 -31.6 4 1 4 9A9AA8
+key -7.4 1.2 -31.6
+checkpoint 0 0 -31.6
+box 0 -0.5 -40.8 3 1 8 B98A56
+door 0 3 -40.8 3.6 6 0.5 D4A82A
+box 0 -0.5 -50 6 1 6 5DB04A
+goal 0 0 -50
+@level
+name Course folle
+sky FFD9A0
+camera 10 22 60 1
+box 0 -0.5 -3 6 1 6 E3C77A
+start 0 0 -1.5
+box 0 -0.5 -10 5 1 8 9A9AA8
+boost 0 0 -10 0
+box 0 -0.5 -27 6 1 10 E3C77A
+enemy 0 0 -27 2 0 0
+checkpoint 0 0 -23
+crumble 0 -0.3 -35.7 3 0.6 3 C89B5A
+crumble 0 -0.3 -39.9 3 0.6 3 C89B5A
+crumble 0 -0.3 -44.1 3 0.6 3 C89B5A
+crumble 0 -0.3 -48.3 3 0.6 3 C89B5A
+coin 0 1.2 -35.7
+coin 0 1.2 -39.9
+coin 0 1.2 -44.1
+coin 0 1.2 -48.3
+box 0 -0.5 -55.2 5 1 8 9A9AA8
+boost 0 0 -55.2 0
+box 0 -0.5 -70.2 6 1 6 E3C77A
+hazard 2 0 -70.2 2 0.4 3 D02020
+box 0 -0.5 -78.4 6 1 6 5DB04A
+goal 0 0 -78.4
+@level
+name Volcan
+sky F28C5A
+camera 9 28 60 1
+box 0 -0.5 -3 8 1 6 6B4A4A
+start 0 0 -1.5
+box 0 -0.5 -12.2 7 1 8 6B4A4A
+hazard 2 0 -12.2 3 0.4 3 D02020
+enemy -1.5 0 -12.2 0 0 2.5
+mover 0 -0.3 -20.2 3 0.6 3 9A5A5A 0 0 2.5 1.1
+box 0 -0.5 -26.7 5 1 5 9A9AA8
+checkpoint 0 0 -26.7
+crumble 0 -0.3 -30.7 3 0.6 3 B06A4A
+crumble 0 -0.3 -34.9 3 0.6 3 B06A4A
+crumble 0 -0.3 -39.1 3 0.6 3 B06A4A
+crumble 0 -0.3 -43.3 3 0.6 3 B06A4A
+coin 0 1.2 -30.7
+coin 0 1.2 -34.9
+coin 0 1.2 -39.1
+coin 0 1.2 -43.3
+box 0 -0.5 -51.2 7 1 10 6B4A4A
+hazard -2 0 -48.2 3 0.4 3 D02020
+hazard 2 0 -54.2 3 0.4 3 D02020
+coin 0 1.3 -52.8
+coin 0 1.3 -51.2
+coin 0 1.3 -49.6
+box 0 -0.5 -58.2 4 1 4 9A9AA8
+spring 0 0 -58.2
+mover 0 4.7 -66.6 3 0.6 3 9A5A5A 0 0 2.5 1.4
+box 0 4.5 -73.6 7 1 6 6B4A4A
+goal 0 5 -73.6
+@level
+name Grand final
+sky 6FB0F0
+camera 9.5 26 60 1
+box 0 -0.5 -4 8 1 8 5DB04A
+start 0 0 -2
+coin -1.6 1.3 -4
+coin 0 1.3 -4
+coin 1.6 1.3 -4
+box 0 -0.5 -13.2 6 1 6 9A9AA8
+boost 0 0 -11.2 0
+box 0 -0.5 -26.7 7 1 8 5DB04A
+enemy 0 0 -26.7 0 0 2.5
+checkpoint 0 0 -23.7
+mover 0 -0.3 -34.7 3 0.6 3 8A8AD0 0 0 2.5 1
+box 0 -0.5 -41.7 6 1 6 E3C77A
+box 7.4 -0.5 -41.7 4 1 4 9A9AA8
+key 7.4 1.2 -41.7
+crumble 0 -0.3 -46.2 3 0.6 3 C89B5A
+crumble 0 -0.3 -50.4 3 0.6 3 C89B5A
+crumble 0 -0.3 -54.6 3 0.6 3 C89B5A
+coin 0 1.2 -46.2
+coin 0 1.2 -50.4
+coin 0 1.2 -54.6
+box 0 -0.5 -61.5 7 1 8 6B4A4A
+hazard 2 0 -61.5 3 0.4 3 D02020
+portal -2 0 -63.5 1
+box 0 1.5 -86.5 6 1 6 6A6AC0
+portal 0 2 -85.5 1
+checkpoint 0 2 -88
+box 0 1.5 -91.5 4 1 4 E8F4FA
+spring 0 2 -91.5
+box 0 6.5 -98.9 5 1 6 E8F4FA
+box -6.9 6.5 -98.9 4 1 4 9A9AA8
+key -6.9 8.2 -98.9
+box 0 6.5 -108.1 3 1 8 B98A56
+door 0 10 -108.1 3.6 6 0.5 D4A82A
+box 0 6.5 -118.3 8 1 8 7FD6B0
+boost 0 7 -116.3 0
+box 0 6.5 -134.3 8 1 8 7FD6B0
+goal 0 7 -134.3
