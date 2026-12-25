@@ -354,7 +354,7 @@ let curLevel = 0, gameInfo = null;
 async function load() {
   scene = await api("scene?level=" + curLevel);
   $("#levelName").value = scene.name || ""; $("#sky").value = scene.sky || "#7EC8F0";
-  fillSettings(); await loadCharMesh(); await loadAssets(); await loadGame();
+  fillSettings(); await loadAssets(); await loadGame(); await loadCharMesh();
   select(-1); log(`Projet « ${proj()} » ouvert (${scene.objects.length} objets).`);
 }
 async function save() {
@@ -381,23 +381,67 @@ function ensureSettings() {
 }
 function fillSettings() {
   ensureSettings();
-  const c = scene.camera, ch = scene.character, m = scene.meta;
+  const c = scene.camera, m = scene.meta;
   $("#camDist").value = c.dist; $("#camPitch").value = c.pitch; $("#camFov").value = c.fov; $("#camAuto").checked = !!c.auto;
-  $("#charFacing").value = ch.facing; $("#charHeight").value = ch.height;
   $("#mTitle").value = m.title; $("#mShort").value = m.short; $("#mAuthor").value = m.author; $("#mDesc").value = m.desc; $("#mVersion").value = m.version;
 }
 function readSettings() {
   ensureSettings();
   const n = (id, d) => { const v = parseFloat($(id).value); return isNaN(v) ? d : v; };
   scene.camera = { dist: clamp(n("#camDist", 8.2), 3, 22), pitch: clamp(n("#camPitch", 24), 4, 77), fov: clamp(n("#camFov", 60), 30, 90), auto: $("#camAuto").checked };
-  scene.character = { facing: $("#charFacing").value, height: clamp(n("#charHeight", 1.6), 0.5, 3) };
   scene.meta = { title: $("#mTitle").value, short: $("#mShort").value, author: $("#mAuthor").value, desc: $("#mDesc").value, version: $("#mVersion").value };
 }
-async function loadCharMesh() {
-  const r = await api("character_mesh");
-  setCharMesh(r.tris || []);
-  $("#charStatus").textContent = r.tris && r.tris.length ? r.tris.length + " triangles" : (r.warning || "Joueur en blocs");
+// ---------- personnages importés (plusieurs, avec squelette automatique) ----------
+let curChar = null, charData = null, rigTimer = null;
+const RIG_TINT = [null, 0x4A7BFF, 0x38D8A0, 0xFFA030, 0xFF5050];     // parties : corps, jambe G/D, bras G/D
+function mixCol(c, t, k) { const m = (s) => Math.round(((c >> s) & 255) * (1 - k) + ((t >> s) & 255) * k); return (m(16) << 16) | (m(8) << 8) | m(0); }
+function posedTris(tris, hipY, shY, t) {                 // même calcul que game_pose du moteur
+  const sw = Math.sin(t * 6) * 0.6, ang = [0, sw, -sw, -sw * 0.9, sw * 0.9], out = [];
+  for (const [v, col, pt] of tris) {
+    if (!pt) { out.push([v, col, 0]); continue; }
+    const py = pt <= 2 ? hipY : shY, c = Math.cos(ang[pt]), s = Math.sin(ang[pt]), w = v.slice();
+    for (let k = 0; k < 3; k++) { const y = v[k * 3 + 1] - py, z = v[k * 3 + 2]; w[k * 3 + 1] = py + y * c - z * s; w[k * 3 + 2] = y * s + z * c; }
+    out.push([w, col, pt]);
+  }
+  return out;
+}
+function showChar(t) {
+  if (!charData || !charData.tris.length) { setCharMesh([]); draw(); return; }
+  const rig = $("#charRig").checked;
+  let tris = charData.tris;
+  if (rig) tris = posedTris(tris, charData.hipY, charData.shoulderY, t || 0);
+  setCharMesh(tris.map(([v, col, pt]) => [v, rig && RIG_TINT[pt] ? mixCol(col, RIG_TINT[pt], 0.55) : col]));
   draw();
+}
+function rigLoop() {
+  clearInterval(rigTimer); rigTimer = null;
+  if ($("#charRig").checked && charData && charData.tris.length) rigTimer = setInterval(() => showChar(performance.now() / 1000), 80);
+  else showChar(0);
+}
+async function loadCharMesh() {
+  if (!curChar) { charData = null; $("#charStatus").textContent = ""; rigLoop(); return; }
+  charData = await api("character_mesh?id=" + encodeURIComponent(curChar));
+  $("#charStatus").textContent = charData.tris.length ? charData.tris.length + " triangles" : "Fichier introuvable";
+  rigLoop();
+}
+function renderChars() {
+  const list = (gameInfo && gameInfo.characters) || [];
+  if (!list.some((c) => c.id === curChar)) curChar = list.length ? list[0].id : null;
+  $("#charList").innerHTML = "";
+  for (const c of list) {
+    const b = document.createElement("button");
+    b.className = "tile" + (c.id === curChar ? " on" : ""); b.style.width = "100%"; b.style.height = "30px"; b.style.flexDirection = "row"; b.style.alignItems = "center";
+    b.innerHTML = `<span>🧍 ${c.name}</span><small>${c.tris} tri</small>`;
+    b.onclick = () => { curChar = c.id; renderChars(); loadCharMesh(); };
+    $("#charList").appendChild(b);
+  }
+  if (!list.length) $("#charList").innerHTML = "<i>Aucun : le héros est en blocs (9 couleurs au choix dans le jeu).</i>";
+  const c = list.find((x) => x.id === curChar);
+  $("#charEdit").hidden = !c;
+  if (c) {
+    $("#charName").value = c.name; $("#charFacing").value = c.facing; $("#charHeight").value = c.height;
+    $("#charHip").value = Math.round(c.hip * 100); $("#charSho").value = Math.round(c.shoulder * 100); $("#charTor").value = Math.round(c.torso * 100);
+  }
 }
 const readText = (file) => new Promise((res) => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsText(file); });
 const readUrl = (file) => new Promise((res) => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(file); });
@@ -413,7 +457,7 @@ async function textureToPng(file) {                  // JPG/WebP/... -> PNG réd
     return blob ? await readB64(blob) : null;
   } catch (e) { return null; }
 }
-async function importCharacter(files) {
+async function importCharacter(files, replaceId) {
   const list = [];
   for (const f of files) {
     let data = null;
@@ -423,10 +467,15 @@ async function importCharacter(files) {
   if (!list.length) return;
   log("… import du personnage (" + list.map((f) => f.name).join(", ") + ")");
   let r;
-  try { r = await api("character", { files: list }); } catch (err) { log("✘ Import impossible : " + err); return; }
+  try { r = await api("character", { files: list, id: replaceId || "" }); } catch (err) { log("✘ Import impossible : " + err); return; }
   if (!r.ok) { log("✘ " + r.error); return; }
-  readSettings(); await api("scene?level=" + curLevel, scene); await loadCharMesh();
-  log(`✔ Personnage importé (${r.tris} triangles). ` + (r.note ? r.note + " " : "") + "Couleurs : textures (PNG/JPG, cuites en couleurs), matériaux ou couleurs de sommets. Réglez « Face avant vers » si le modèle regarde du mauvais côté.");
+  curChar = r.id; await loadGame(); await loadCharMesh();
+  log(`✔ Personnage ${replaceId ? "remplacé" : "ajouté"} (${r.tris} triangles). ` + (r.note ? r.note + " " : "") + "Squelette automatique placé : vérifiez les couleurs jambes/bras et réglez hanche, épaule et torse si besoin. Réglez « Face avant vers » si le modèle regarde du mauvais côté.");
+}
+async function saveChar(extra) {
+  if (!curChar) return;
+  await api("character_set", Object.assign({ id: curChar }, extra));
+  await loadGame(); await loadCharMesh();
 }
 function drawCover(c, img, w, h) {
   const k = Math.max(w / img.width, h / img.height), dw = img.width * k, dh = img.height * k;
@@ -493,13 +542,22 @@ async function loadAssets() {
   iconImg = await loadImg(iconData); bannerImg = await loadImg(bannerData); refreshPreviews();
 }
 function bindSettings() {
-  for (const id of ["#camDist", "#camPitch", "#camFov", "#camAuto", "#charFacing", "#charHeight", "#mTitle", "#mShort", "#mAuthor", "#mDesc", "#mVersion"])
+  for (const id of ["#camDist", "#camPitch", "#camFov", "#camAuto", "#mTitle", "#mShort", "#mAuthor", "#mDesc", "#mVersion"])
     $(id).addEventListener("change", async () => {
       readSettings(); refreshPreviews();
-      if (id === "#charFacing" || id === "#charHeight") { await api("scene", scene); await loadCharMesh(); }
     });
-  $("#charFile").addEventListener("change", (e) => e.target.files.length && importCharacter(e.target.files));
-  $("#charClear").onclick = async () => { await api("character_clear", null); setCharMesh([]); $("#charStatus").textContent = "Joueur en blocs"; draw(); };
+  $("#charAdd").onclick = () => $("#charFile").click();
+  $("#charFile").addEventListener("change", (e) => { if (e.target.files.length) importCharacter(e.target.files, null); });
+  $("#charReplace").onclick = () => $("#charReplaceFile").click();
+  $("#charReplaceFile").addEventListener("change", (e) => { if (e.target.files.length) importCharacter(e.target.files, curChar); });
+  $("#charClear").onclick = async () => { if (!curChar || !confirm("Retirer ce personnage ?")) return; await api("character_set", { id: curChar, remove: true }); curChar = null; await loadGame(); await loadCharMesh(); };
+  $("#charName").addEventListener("change", () => saveChar({ name: $("#charName").value }));
+  $("#charFacing").addEventListener("change", () => saveChar({ facing: $("#charFacing").value }));
+  $("#charHeight").addEventListener("change", () => saveChar({ height: parseFloat($("#charHeight").value) || 1.6 }));
+  let rigDeb = null;
+  for (const [id, key] of [["#charHip", "hip"], ["#charSho", "shoulder"], ["#charTor", "torso"]])
+    $(id).addEventListener("input", () => { clearTimeout(rigDeb); rigDeb = setTimeout(() => saveChar({ [key]: $(id).value / 100 }), 160); });
+  $("#charRig").addEventListener("change", rigLoop);
   $("#iconFile").addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; iconData = await readUrl(f); iconImg = await loadImg(iconData); refreshPreviews(); });
   $("#bannerFile").addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; bannerData = await readUrl(f); bannerImg = await loadImg(bannerData); refreshPreviews(); });
 }
@@ -510,8 +568,8 @@ async function loadGame() {
   gameInfo = await api("game");
   if (curLevel >= gameInfo.levels.length) curLevel = 0;
   $("#gTitle").value = gameInfo.title || ""; $("#gSub").value = gameInfo.subtitle || ""; $("#gTimer").checked = gameInfo.timer !== false;
-  $("#gOrdered").checked = gameInfo.ordered !== false; $("#gEndTitle").value = gameInfo.endtitle || ""; $("#gEndText").value = gameInfo.endtext || "";
-  renderTiles(); drawLogo(); renderSounds();
+  $("#gOrdered").checked = gameInfo.ordered !== false; $("#gEndTitle").value = gameInfo.endtitle || ""; $("#gEndText").value = (gameInfo.endtext || "").replace(/\|/g, "\n");
+  renderChars(); renderTiles(); drawLogo(); renderSounds();
 }
 function renderTiles() {
   const box = $("#tiles"); box.innerHTML = "";

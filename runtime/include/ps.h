@@ -48,7 +48,10 @@ typedef struct { Vec3 pos; } ScenePoint;                          /* pièce : ce
 typedef struct { Vec3 pos, range; } SceneEnemy;                   /* pos = pieds, range = amplitude de patrouille */
 typedef struct { Vec3 pos, size, range; float speed; uint32_t color; } SceneMover;   /* plateforme mobile */
 typedef struct { float v[9]; uint32_t color; } MeshTri;           /* 3 sommets xyz, pieds en y=0, face avant vers -Z */
-typedef struct { const MeshTri *tris; int ntris; } Mesh;
+/* Maillage ; part (facultatif) = numéro de partie du squelette par triangle :
+ * 0 corps, 1/2 jambe gauche/droite (pivot à hipY), 3/4 bras gauche/droit (pivot à shoulderY) -> marche et saut animés */
+typedef struct { const MeshTri *tris; int ntris; const unsigned char *part; float hipY, shoulderY; } Mesh;
+#define PS_MAX_CHARS 8
 
 typedef struct {
     const char *name;
@@ -86,6 +89,13 @@ typedef struct {
 } GameMeta;
 
 const GameMeta  *game_meta(void);
+/* Personnages importés dans l'éditeur (en plus des héros en blocs) */
+int          game_char_count(void);
+const char  *game_char_name(int i);
+const Mesh  *game_char_mesh(int i);       /* le pointeur précédent peut devenir invalide (web) */
+void         game_set_character(const Mesh *m);                                   /* NULL = héros en blocs */
+int          game_pose(const Mesh *m, float phase, float amp, bool air, MeshTri *out);   /* applique le squelette : retourne le nombre de triangles */
+int          mesh_parse_text(const char *text, int len, MeshTri *tris, unsigned char *parts, int cap);
 /* Personnages (couleurs du héros en blocs ; un personnage importé dans l'éditeur les remplace) */
 int         game_skin_count(void);
 const char *game_skin_name(int i);

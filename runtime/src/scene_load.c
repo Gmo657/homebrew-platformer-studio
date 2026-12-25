@@ -124,3 +124,21 @@ bool scene_parse(const char *text, int len, SceneData *o) {
     o->character = nt > 0 ? &s_mesh : 0;
     return nb > 0 || nm > 0;
 }
+
+/* Lit les lignes « tri x1 y1 z1 x2 y2 z2 x3 y3 z3 RRGGBB [partie] » d'un personnage (web / PC). */
+int mesh_parse_text(const char *text, int len, MeshTri *tris, unsigned char *parts, int cap) {
+    Cur c = { text, text + len }; int n = 0; char w[8];
+    while (c.p < c.e && n < cap) {
+        if (word(&c, w, sizeof w) && is(w, "tri")) {
+            MeshTri t; for (int i = 0; i < 9; i++) t.v[i] = num(&c);
+            t.color = hex(&c);
+            skip_ws(&c);
+            int part = 0;
+            if (c.p < c.e && *c.p >= '0' && *c.p <= '9') part = (int)num(&c);
+            tris[n] = t; parts[n] = (unsigned char)(part >= 0 && part <= 4 ? part : 0); n++;
+        }
+        while (c.p < c.e && *c.p != '\n') c.p++;
+        if (c.p < c.e) c.p++;
+    }
+    return n;
+}

@@ -9,6 +9,10 @@ static LogoRun s_logo[1400];
 static GameMeta s_meta;
 static const char *s_text;
 static int s_off[PS_MAX_LEVELS], s_len[PS_MAX_LEVELS], s_n;
+static int s_coff[PS_MAX_CHARS], s_clen[PS_MAX_CHARS], s_cn;            /* personnages : sections « @char » */
+static float s_chip[PS_MAX_CHARS], s_csh[PS_MAX_CHARS];
+static char s_cname[PS_MAX_CHARS][16];
+static MeshTri s_ctris[PS_MAX_TRIS]; static unsigned char s_cpart[PS_MAX_TRIS]; static Mesh s_cmesh; static int s_cloaded = -1;
 static SceneData s_cur;
 
 static int to_int(const char **p, const char *e) {
@@ -42,19 +46,29 @@ static void copy_rest(const char *p, const char *e, char *out, int cap) {
 }
 
 bool game_parse(const char *text, int len) {
-    s_text = text; s_n = 0; s_title[0] = s_sub[0] = 0;
+    s_text = text; s_n = 0; s_cn = 0; s_cloaded = -1; s_title[0] = s_sub[0] = 0;
     s_meta.title = s_title; s_meta.subtitle = s_sub; s_meta.logoW = s_meta.logoH = 0; s_meta.logo = s_logo; s_meta.nlogo = 0; s_meta.timer = true; s_meta.ordered = true;
     set_str(s_endt, "FELICITATIONS !"); set_str(s_endx, "VOUS AVEZ TERMINE TOUS LES NIVEAUX.|MERCI D'AVOIR JOUE !"); s_meta.endTitle = s_endt; s_meta.endText = s_endx;
     const char *p = text, *end = text + len;
-    int cur = -1;
+    int cur = -1, ccur = -1;
     while (p < end) {
         const char *le = p;
         while (le < end && *le != '\n') le++;
-        if (starts(p, le, "@level")) {
+        if (starts(p, le, "@char")) {                                 /* @char hancheMm epauleMm NOM */
+            if (cur >= 0) { s_len[cur] = (int)(p - text) - s_off[cur]; cur = -1; }
+            if (ccur >= 0) s_clen[ccur] = (int)(p - text) - s_coff[ccur];
+            if (s_cn < PS_MAX_CHARS) {
+                ccur = s_cn++; const char *q = p + 5;
+                s_chip[ccur] = (float)to_int(&q, le) * 0.001f; s_csh[ccur] = (float)to_int(&q, le) * 0.001f;
+                copy_rest(q, le, s_cname[ccur], sizeof s_cname[ccur]);
+                s_coff[ccur] = (int)(le < end ? le + 1 - text : le - text);
+            } else ccur = -1;
+        } else if (starts(p, le, "@level")) {
+            if (ccur >= 0) { s_clen[ccur] = (int)(p - text) - s_coff[ccur]; ccur = -1; }
             if (cur >= 0) s_len[cur] = (int)(p - text) - s_off[cur];
             if (s_n < PS_MAX_LEVELS) { cur = s_n++; s_off[cur] = (int)(le < end ? le + 1 - text : le - text); }
             else cur = -1;
-        } else if (cur < 0) {
+        } else if (cur < 0 && ccur < 0) {
             const char *q;
             if (starts(p, le, "title")) copy_rest(p + 5, le, s_title, sizeof s_title);
             else if (starts(p, le, "subtitle")) copy_rest(p + 8, le, s_sub, sizeof s_sub);
@@ -71,6 +85,7 @@ bool game_parse(const char *text, int len) {
         p = le < end ? le + 1 : end;
     }
     if (cur >= 0) s_len[cur] = len - s_off[cur];
+    if (ccur >= 0) s_clen[ccur] = len - s_coff[ccur];
     return s_n > 0;
 }
 
@@ -81,3 +96,14 @@ const SceneData *level_open(int i) {
     return scene_parse(s_text + s_off[i], s_len[i], &s_cur) ? &s_cur : 0;
 }
 void game_audio_setup(void) {}
+int game_char_count(void) { return s_cn; }
+const char *game_char_name(int i) { return (i >= 0 && i < s_cn) ? s_cname[i] : ""; }
+const Mesh *game_char_mesh(int i) {
+    if (i < 0 || i >= s_cn) return 0;
+    if (s_cloaded != i) {
+        int n = mesh_parse_text(s_text + s_coff[i], s_clen[i], s_ctris, s_cpart, PS_MAX_TRIS);
+        s_cmesh.tris = s_ctris; s_cmesh.ntris = n; s_cmesh.part = s_cpart; s_cmesh.hipY = s_chip[i]; s_cmesh.shoulderY = s_csh[i];
+        s_cloaded = i;
+    }
+    return s_cmesh.ntris > 0 ? &s_cmesh : 0;
+}

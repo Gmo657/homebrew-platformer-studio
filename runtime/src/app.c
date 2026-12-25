@@ -36,7 +36,7 @@ static void save_load(App *a) {
             a->best[i] = (d.best[i] > 0.0f && d.best[i] < 100000.0f) ? d.best[i] : 0.0f;
         }
     a->timerPref = d.timerPref <= 2 ? d.timerPref : 0;
-    if (got > offsetof(SaveData, skin)) a->skin = d.skin < game_skin_count() ? d.skin : 0;
+    if (got > offsetof(SaveData, skin)) a->skin = d.skin < game_skin_count() + game_char_count() ? d.skin : a->skin;
     fclose(f);
 }
 static void save_store(const App *a) {
@@ -197,10 +197,16 @@ static bool unlocked(const App *a, int i) {
     return a->direct || !m || !m->ordered || i <= 0 || a->done[i - 1];
 }
 static bool all_done(const App *a) { for (int i = 0; i < a->nlev; i++) if (!a->done[i]) return false; return a->nlev > 0; }
+static int n_skins(void) { return game_skin_count() + game_char_count(); }
+static const char *skin_name(int s) { return s < game_skin_count() ? game_skin_name(s) : game_char_name(s - game_skin_count()); }
+static void apply_skin(const App *a) {                  /* héros en blocs (couleurs) ou personnage importé (squelette automatique) */
+    if (a->skin < game_skin_count()) { game_set_skin(a->skin); game_set_character(0); }
+    else game_set_character(game_char_mesh(a->skin - game_skin_count()));
+}
 static void skin_step(App *a, int d) {
-    int n = game_skin_count();
+    int n = n_skins();
     a->skin = ((a->skin + d) % n + n) % n;
-    game_set_skin(a->skin);
+    apply_skin(a);
     save_store(a);
 }
 /* retour après une victoire : l'écran de fin s'affiche une seule fois, quand le dernier niveau est terminé */
@@ -223,8 +229,9 @@ void app_init(App *a, int startLevel) {
     a->nlev = level_count();
     if (a->nlev > PS_MAX_LEVELS) a->nlev = PS_MAX_LEVELS;
     level_cache(a->nlev);
+    if (game_char_count() > 0) a->skin = game_skin_count();          /* par défaut : le premier personnage importé */
     if (startLevel < 0) save_load(a);          /* progression : pas en mode « Ce niveau » de l'éditeur */
-    game_set_skin(a->skin);
+    apply_skin(a);
     set_timer(a);
     last_px = last_py = -2;
     if (startLevel >= 0 && startLevel < a->nlev) { a->direct = true; open_level(a, startLevel); }
@@ -371,6 +378,59 @@ static void draw_hero(RectFn r, int x, int y, int s, int skin, float ph) {
     r(x + 9 * s, y + 5 * s, 3 * s, 3 * s, nose);
 }
 
+/* Aperçu d'un personnage importé : triangles posés par le squelette, vus de 3/4 qui oscille, remplis ligne par ligne (peintre, tri par seaux) */
+static void draw_char_preview(RectFn r, int cx, int footY, int hpx, int ci, float t) {
+    static MeshTri pv[PS_MAX_TRIS]; static float sx[PS_MAX_TRIS * 3], sy[PS_MAX_TRIS * 3], sz[PS_MAX_TRIS]; static unsigned short ord[PS_MAX_TRIS];
+    const Mesh *m = game_char_mesh(ci);
+    if (!m || m->ntris <= 0) return;
+    int n = game_pose(m, t * 6.0f, 0.8f, false, pv);
+    float top = 0.01f; for (int i = 0; i < n; i++) for (int k = 0; k < 3; k++) if (pv[i].v[k * 3 + 1] > top) top = pv[i].v[k * 3 + 1];
+    float yaw = sinf(t * 0.9f) * 0.8f + 0.5f, cyw = cosf(yaw), syw = sinf(yaw), s = (float)hpx / top;
+    float zmin = 1e9f, zmax = -1e9f;
+    for (int i = 0; i < n; i++) {
+        float zc = 0;
+        for (int k = 0; k < 3; k++) {
+            float x = pv[i].v[k * 3], y = pv[i].v[k * 3 + 1], z = pv[i].v[k * 3 + 2];
+            float xr = x * cyw - z * syw, zr = x * syw + z * cyw;           /* caméra côté -Z : x écran = -xr, plus proche = plus petit zr */
+            sx[i * 3 + k] = (float)cx - xr * s; sy[i * 3 + k] = (float)footY - y * s; zc += zr;
+        }
+        sz[i] = zc / 3.0f;
+        if (sz[i] < zmin) zmin = sz[i];
+        if (sz[i] > zmax) zmax = sz[i];
+    }
+    enum { NB = 24 }; int cnt[NB + 1]; memset(cnt, 0, sizeof cnt);
+    float kb = (NB - 1) / (zmax - zmin + 1e-6f);
+    for (int i = 0; i < n; i++) cnt[NB - 1 - (int)((sz[i] - zmin) * kb) + 1]++;       /* lointain (grand z) d'abord */
+    for (int b = 0; b < NB; b++) cnt[b + 1] += cnt[b];
+    for (int i = 0; i < n; i++) ord[cnt[NB - 1 - (int)((sz[i] - zmin) * kb)]++] = (unsigned short)i;
+    for (int q = 0; q < n; q++) {
+        int i = ord[q]; const float *X = &sx[i * 3], *Y = &sy[i * 3];
+        float ymn = Y[0], ymx = Y[0];
+        for (int k = 1; k < 3; k++) {
+            if (Y[k] < ymn) ymn = Y[k];
+            if (Y[k] > ymx) ymx = Y[k];
+        }
+        for (int y = (int)ymn; y <= (int)ymx; y++) {
+            float fy = (float)y + 0.5f, xa = 1e9f, xb = -1e9f;
+            for (int k = 0; k < 3; k++) {
+                int k2 = (k + 1) % 3; float y1 = Y[k], y2 = Y[k2];
+                if ((fy < y1 && fy < y2) || (fy > y1 && fy > y2) || y1 == y2) continue;
+                float x = X[k] + (X[k2] - X[k]) * (fy - y1) / (y2 - y1);
+                if (x < xa) xa = x;
+                if (x > xb) xb = x;
+            }
+            if (xb < xa) { if (ymx - ymn < 1.0f) { xa = X[0]; xb = X[0] + 1; } else continue; }
+            r((int)xa, y, (int)xb - (int)xa + 1, 1, pv[i].color);
+        }
+    }
+}
+
+/* Personnage du menu : héros en blocs (12x24 px x s) ou personnage importé de même hauteur (x, y = coin haut gauche) */
+static void draw_skin(RectFn r, int x, int y, int s, int skin, float ph) {
+    if (skin < game_skin_count()) draw_hero(r, x, y, s, skin, ph);
+    else draw_char_preview(r, x + 6 * s, y + 24 * s, 24 * s, skin - game_skin_count(), ph / 6.0f);
+}
+
 static void draw_logo(const GameMeta *m, int cy) {
     int s = 300 / m->logoW; int s2 = 110 / m->logoH; if (s2 < s) s = s2;
     if (s < 1) s = 1;
@@ -395,8 +455,8 @@ static void draw_title_screen(const App *a) {
         panel(x, y, w, h);
         text_draw(x + 12 - bl * 2, y + 10, 2, "<", 0xFFE24A);
         text_draw(x + w - 24 + bl * 2, y + 10, 2, ">", 0xFFE24A);
-        draw_hero(gfx_rect, x + 50, y + 5, 1, a->skin, a->t);
-        text_draw(x + 76, y + 10, 2, game_skin_name(a->skin), 0xFFFFFF);
+        draw_skin(gfx_rect, x + 44, y + 5, 1, a->skin, a->t);
+        { const char *nm = skin_name(a->skin); int ns = text_width(nm, 2) <= 96 ? 2 : 1; text_draw(x + 70, y + (ns == 2 ? 10 : 13), ns, nm, 0xFFFFFF); }
     }
     { char hint[32]; hint[0] = 0; cat(hint, sizeof hint, PS_RESET_NAME); cat(hint, sizeof hint, ": CREDITS");
       text_center(216, 1, hint, 0xFFFFFF, 0x203060); }
@@ -447,7 +507,7 @@ static void draw_ending(const App *a) {
     st[k++] = (char)('0' + ng % 10); st[k] = 0;
     text_center(132, 1, st, 0xBBD0FF, 0xFFFFFFFF);
     if (a->timerOn && allT) { char tb[24]; fmt_time(tb, tot); char tl[40]; tl[0] = 0; cat(tl, sizeof tl, "TEMPS TOTAL "); cat(tl, sizeof tl, tb); text_center(146, 1, tl, 0xFFE24A, 0xFFFFFFFF); }
-    draw_hero(gfx_rect, 188, 166, 2, a->skin, a->t * 1.5f);
+    draw_skin(gfx_rect, 188, 166, 2, a->skin, a->t * 1.5f);
     if (((int)(a->t * 2.0f)) % 2 == 0) text_center(212, 1, "A: RETOUR AU TITRE", 0xFFFFFF, 0xFFFFFFFF);
 }
 
@@ -618,8 +678,8 @@ void app_ui_draw(const App *a, void (*rect)(int, int, int, int, uint32_t)) {
         { const char *sub = a->screen == 0 ? "TOUCHEZ UN BOUTON" : a->screen == 4 ? "BRAVO !" : "HOMEBREW PLATFORMER STUDIO";
           text_draw((UI_W - text_width(sub, 1)) / 2, 52, 1, sub, 0xBBD0FF); }
         if (a->screen == 0) {
-            draw_hero(rect, 148, 172, 2, a->skin, a->t);
-            text_draw((UI_W - text_width(game_skin_name(a->skin), 1)) / 2, 228, 1, game_skin_name(a->skin), 0xFFE24A);
+            draw_skin(rect, 148, 172, 2, a->skin, a->t);
+            text_draw((UI_W - text_width(skin_name(a->skin), 1)) / 2, 228, 1, skin_name(a->skin), 0xFFE24A);
         }
         if (a->screen == 4) {
             const char *tx = (m && m->endText) ? m->endText : ""; char ln[80]; int y = 80, nl = 0;
