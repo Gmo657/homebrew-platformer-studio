@@ -57,6 +57,7 @@ static void respawn(Game *g) {
     g->p.airJumps = 1;
     for (int i = 0; i < PS_MAX_CRUMBLES; i++) g->cr[i] = 0;
     g->boostT = 0; g->portalCD = 0;
+    g->p.wallT = 0; g->p.wjT = 0;
 }
 
 /* ---------- caméra ---------- */
@@ -169,6 +170,9 @@ static void move_axis(Game *g, int axis, float delta) {
         float bh = (axis == 0 ? b.size.x : b.size.z) * 0.5f;
         *c = delta > 0 ? bc - bh - hw - EPS : bc + bh + hw + EPS;
         *v = 0;
+        if (!p->onGround && fabsf(delta) > 1e-5f && top - p->pos.y > STEP_HEIGHT) {      /* contact mural */
+            p->wallT = 0.12f; p->wallNx = axis == 0 ? (delta > 0 ? -1.0f : 1.0f) : 0.0f; p->wallNz = axis == 2 ? (delta > 0 ? -1.0f : 1.0f) : 0.0f;
+        }
     }
 }
 
@@ -266,7 +270,9 @@ void game_update(Game *g, const Input *in, float dt) {
     if (g->portalCD > 0) g->portalCD -= dt;
     Vec3 target = v3mul(wish, RUN_SPEED);
     if (g->boostT > 0) target = v3add(target, v3mul(g->boostDir, BOOST_SPEED * (g->boostT / 0.7f)));
-    float acc = (p->onGround ? 55.0f : 22.0f) * dt;
+    if (p->wjT > 0) p->wjT -= dt;
+    if (p->wallT > 0) p->wallT -= dt;
+    float acc = (p->onGround ? 55.0f : (p->wjT > 0 ? 7.0f : 22.0f)) * dt;
     float dx = target.x - p->vel.x, dz = target.z - p->vel.z;
     float dl = sqrtf(dx * dx + dz * dz);
     if (dl > acc) { dx *= acc / dl; dz *= acc / dl; }
@@ -278,10 +284,18 @@ void game_update(Game *g, const Input *in, float dt) {
     p->coyote = p->onGround ? 0.1f : p->coyote - dt;
     if (in->jumpPressed) {
         if (p->coyote > 0) { burst(g, p->pos, 4, 0xE8E8E0, 1.6f, 1.5f); p->vel.y = JUMP_SPEED; p->coyote = 0; p->onGround = false; p->cutOk = true; audio_play(SFX_JUMP); }
+        else if (p->wallT > 0 && !p->onGround) {                                           /* saut mural */
+            burst(g, p->pos, 6, 0xE8E8E0, 2.0f, 0.8f); p->vel.y = JUMP_SPEED * 0.95f; p->vel.x = p->wallNx * 7.5f; p->vel.z = p->wallNz * 7.5f;
+            p->yaw = atan2f(p->wallNx, -p->wallNz); p->wallT = 0; p->wjT = 0.28f; p->airJumps = 1; p->cutOk = false; audio_play(SFX_DJUMP);
+        }
         else if (p->airJumps > 0) { burst(g, p->pos, 6, 0xBFE8FF, 2.0f, 0.5f); p->vel.y = JUMP_SPEED * 0.88f; p->airJumps--; p->cutOk = true; audio_play(SFX_DJUMP); }
     }
     if (p->cutOk && !in->jump && p->vel.y > 4.5f) p->vel.y = 4.5f;
     p->vel.y += GRAVITY * dt;
+    if (p->wallT > 0 && !p->onGround && p->vel.y < -3.0f) {                           /* glissade le long du mur */
+        p->vel.y = -3.0f;
+        if (rnd(g) < 0.25f) burst(g, p->pos, 1, 0xE8E8E0, 0.8f, 0.3f);
+    }
     if (p->vel.y < -40.0f) p->vel.y = -40.0f;
 
     move_axis(g, 0, p->vel.x * dt);

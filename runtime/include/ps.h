@@ -129,6 +129,9 @@ typedef struct {
     float coyote;
     int airJumps;        /* sauts en l'air restants (double saut) */
     float walk;          /* phase de l'animation de marche */
+    float wallT;         /* > 0 : on touche un mur (temps restant de tolérance) */
+    float wallNx, wallNz;/* normale du mur touché (vers l'extérieur) */
+    float wjT;           /* > 0 : saut mural récent (contrôle aérien réduit) */
     bool cutOk;          /* l'élan vient d'un saut : relâcher le bouton le raccourcit (pas pour ressorts / rebonds) */
 } Player;
 
