@@ -165,6 +165,8 @@ typedef struct {
 
 void game_init(Game *g, const SceneData *sc);
 void game_update(Game *g, const Input *in, float dt);
+void game_set_quality(int q);   /* effets décoratifs : 0 bas (3DS d'origine), 1 moyen (New 3DS, Wii), 2 haut (PC, Web, Wii U) */
+int game_quality(void);
 void game_draw(Game *g);     /* scène + HUD, SANS gfx_end (l'appli ajoute ses surcouches) */
 void game_render(Game *g);   /* game_draw + gfx_end */   /* dessine via l'API gfx_* ci-dessous */
 
