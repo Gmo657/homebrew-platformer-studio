@@ -2,6 +2,7 @@
  * Tout est dessiné avec gfx_rect (rectangles) : police 5x7 intégrée, logo en bandes de pixels. */
 #include "ps.h"
 #include <string.h>
+#include <stddef.h>
 
 #ifndef PS_RESET_NAME
 #define PS_RESET_NAME "SELECT"      /* nom de la touche « recommencer / crédits » (Wii : 1, Wii U : MINUS, web : R) */
@@ -11,7 +12,7 @@
  * Active seulement si la plateforme définit PS_SAVE_DIR (3DS, Wii, Wii U, PC). Un échec d'écriture est sans conséquence. */
 #ifdef PS_SAVE_DIR
 #include <stdio.h>
-typedef struct { char magic[4]; int n; float best[PS_MAX_LEVELS]; unsigned char done[PS_MAX_LEVELS]; unsigned char timerPref; } SaveData;
+typedef struct { char magic[4]; int n; float best[PS_MAX_LEVELS]; unsigned char done[PS_MAX_LEVELS]; unsigned char timerPref; unsigned char full[PS_MAX_LEVELS]; } SaveData;   /* full : ajouté après coup, lu s'il existe */
 
 static void save_path(char *out, int cap) {
     const GameMeta *m = game_meta();
@@ -26,10 +27,12 @@ static void save_path(char *out, int cap) {
 static void save_load(App *a) {
     char path[160]; save_path(path, sizeof path);
     FILE *f = fopen(path, "rb"); if (!f) return;
-    SaveData d;
-    if (fread(&d, sizeof d, 1, f) == 1 && d.magic[0] == 'H' && d.magic[1] == 'P' && d.magic[2] == 'S' && d.magic[3] == '2')
+    SaveData d; memset(&d, 0, sizeof d);
+    size_t got = fread(&d, 1, sizeof d, f);
+    if (got >= offsetof(SaveData, full) && d.magic[0] == 'H' && d.magic[1] == 'P' && d.magic[2] == 'S' && d.magic[3] == '2')
         for (int i = 0; i < a->nlev && i < PS_MAX_LEVELS; i++) {
             a->done[i] = d.done[i] != 0;
+            a->full[i] = d.full[i] != 0;
             a->best[i] = (d.best[i] > 0.0f && d.best[i] < 100000.0f) ? d.best[i] : 0.0f;
         }
     a->timerPref = d.timerPref <= 2 ? d.timerPref : 0;
@@ -39,7 +42,7 @@ static void save_store(const App *a) {
     char path[160]; save_path(path, sizeof path);
     SaveData d; memset(&d, 0, sizeof d);
     d.magic[0] = 'H'; d.magic[1] = 'P'; d.magic[2] = 'S'; d.magic[3] = '2'; d.n = a->nlev; d.timerPref = a->timerPref;
-    for (int i = 0; i < a->nlev && i < PS_MAX_LEVELS; i++) { d.best[i] = a->best[i]; d.done[i] = a->done[i]; }
+    for (int i = 0; i < a->nlev && i < PS_MAX_LEVELS; i++) { d.best[i] = a->best[i]; d.done[i] = a->done[i]; d.full[i] = a->full[i]; }
     FILE *f = fopen(path, "wb"); if (!f) return;
     fwrite(&d, sizeof d, 1, f); fclose(f);
 }
@@ -293,6 +296,7 @@ void app_update(App *a, const Input *in_, float dt) {
             if (!a->direct) {
                 if (a->timerOn && (a->best[a->cur] <= 0.0f || g->time < a->best[a->cur])) { a->best[a->cur] = g->time; a->newRecord = true; }
                 a->done[a->cur] = true;
+                if (g->sc->ncoins > 0 && g->coins >= g->sc->ncoins) a->full[a->cur] = true;      /* toutes les pièces */
                 save_store(a);
             }
         }
@@ -413,6 +417,7 @@ static void draw_menu(const App *a) {
             char bt[16]; fmt_time(bt, a->best[i]);
             text_draw(x + (TW - text_width(bt, 1)) / 2, y + TH - 11, 1, bt, 0xFFFFFF);
         }
+        if (a->full[i]) { gfx_rect(x + 5, y + 5, 12, 12, 0x004A60); gfx_rect(x + 6, y + 6, 10, 10, 0x3FE0F0); gfx_rect(x + 9, y + 9, 4, 4, 0xE0FFFF); }       /* gemme : toutes les pièces */
         if (a->done[i]) { gfx_rect(x + TW - 17, y + 5, 12, 12, 0x805A00); gfx_rect(x + TW - 16, y + 6, 10, 10, 0xFFD21E); gfx_rect(x + TW - 13, y + 9, 4, 4, 0xFFF2A0); }
     }
     char foot[32]; int f = 0;
@@ -452,6 +457,7 @@ static void draw_play_overlay(const App *a) {
             text_center(122, 1, l, 0xBBD0FF, 0xFFFFFFFF);
         }
         if (a->timerOn) text_center(146, 1, "START: CONTINUER", 0xBBD0FF, 0xFFFFFFFF);
+        if (g->sc->ncoins > 0 && g->coins >= g->sc->ncoins) text_center(a->timerOn ? 134 : 92, 1, "TOUTES LES PIECES!", 0x60E8F8, 0x103040);
     }
     if (a->paused) {
         panel(100, 54, 200, 136);
@@ -502,7 +508,7 @@ int app_ui_hit(const App *a, int x, int y) {
 unsigned app_ui_signature(const App *a) {
     unsigned s = (unsigned)a->screen * 3u + (a->paused ? 1u : 0u);
     s = s * 31u + (unsigned)a->sel * 7u + (unsigned)a->pauseSel + (a->timerOn ? 101u : 0u) + (unsigned)a->nlev;
-    for (int i = 0; i < a->nlev; i++) s = s * 33u + (a->done[i] ? 1u : 0u) + (unsigned)(a->best[i] * 10.0f);
+    for (int i = 0; i < a->nlev; i++) s = s * 33u + (a->done[i] ? 1u : 0u) + (a->full[i] ? 2u : 0u) + (unsigned)(a->best[i] * 10.0f);
     if (a->screen == 2) s = s * 31u + (unsigned)a->game.coins * 5u + (unsigned)a->game.state * 11u + (a->timerOn && !a->paused ? (unsigned)(a->game.time * 10.0f) : 0u);
     return s;
 }
@@ -573,6 +579,7 @@ void app_ui_draw(const App *a, void (*rect)(int, int, int, int, uint32_t)) {
             text_draw(u->x + (u->w - text_width(num, 2)) / 2, u->y + 6, 2, num, 0xFFFFFF);
             if (a->timerOn && a->best[lv] > 0) { char bt[16]; fmt_time(bt, a->best[lv]); text_draw(u->x + (u->w - text_width(bt, 1)) / 2, u->y + u->h - 12, 1, bt, 0xFFFFFF); }
             if (a->done[lv]) { rect(u->x + u->w - 14, u->y + 5, 9, 9, 0x805A00); rect(u->x + u->w - 13, u->y + 6, 7, 7, 0xFFD21E); }
+            if (a->full[lv]) { rect(u->x + 5, u->y + 5, 9, 9, 0x004A60); rect(u->x + 6, u->y + 6, 7, 7, 0x3FE0F0); }
         } else if (u->label) {
             int sc = u->h >= 48 ? 2 : 1; if (u->h >= 40 && u->h < 48) sc = 2;
             text_draw(u->x + (u->w - text_width(u->label, sc)) / 2, u->y + (u->h - 7 * sc) / 2, sc, u->label, 0xFFFFFF);

@@ -223,6 +223,7 @@ typedef struct {
     float t;
     int sel, cur, nlev;
     bool done[PS_MAX_LEVELS];
+    bool full[PS_MAX_LEVELS];    /* niveau terminé avec TOUTES les pièces */
     bool direct;                 /* éditeur : jeu direct dans un niveau, sans menu */
     bool paused; int pauseSel;   /* menu pause (écran 2) */
     bool timerOn; unsigned char timerPref;   /* chrono actif ; préférence du joueur : 0 = réglage du jeu, 1 = oui, 2 = non */
