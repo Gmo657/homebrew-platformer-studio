@@ -510,6 +510,7 @@ async function loadGame() {
   gameInfo = await api("game");
   if (curLevel >= gameInfo.levels.length) curLevel = 0;
   $("#gTitle").value = gameInfo.title || ""; $("#gSub").value = gameInfo.subtitle || ""; $("#gTimer").checked = gameInfo.timer !== false;
+  $("#gOrdered").checked = gameInfo.ordered !== false; $("#gEndTitle").value = gameInfo.endtitle || ""; $("#gEndText").value = gameInfo.endtext || "";
   renderTiles(); drawLogo(); renderSounds();
 }
 function renderTiles() {
@@ -619,6 +620,9 @@ function bindGame() {
   $("#gTitle").addEventListener("change", () => api("game", { title: $("#gTitle").value }).then(() => loadGame()));
   $("#gSub").addEventListener("change", () => api("game", { subtitle: $("#gSub").value }));
   $("#gTimer").addEventListener("change", () => api("game", { timer: $("#gTimer").checked }));
+  $("#gOrdered").addEventListener("change", () => api("game", { ordered: $("#gOrdered").checked }));
+  $("#gEndTitle").addEventListener("change", () => api("game", { endtitle: $("#gEndTitle").value }));
+  $("#gEndText").addEventListener("change", () => api("game", { endtext: $("#gEndText").value }));
   $("#logoFile").addEventListener("change", (e) => e.target.files[0] && importLogo(e.target.files[0]));
   $("#logoClear").onclick = async () => { await api("game", { logo: null }); await loadGame(); };
   $("#lvLeft").onclick = () => moveLevel(-1); $("#lvRight").onclick = () => moveLevel(1); $("#lvDel").onclick = deleteLevel;

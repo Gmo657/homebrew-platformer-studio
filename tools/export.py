@@ -351,7 +351,8 @@ def load_game(pdir):
         with open(gp, encoding="utf-8") as fh:
             g = json.load(fh)
     levels = [x for x in g.get("levels", []) if re.fullmatch(r"[A-Za-z0-9_-]+\.json", str(x))] or ["scene.json"]
-    return {"title": g.get("title", ""), "subtitle": g.get("subtitle", ""), "timer": bool(g.get("timer", True)), "levels": levels[:MAX_LEVELS],
+    return {"title": g.get("title", ""), "subtitle": g.get("subtitle", ""), "timer": bool(g.get("timer", True)), "ordered": bool(g.get("ordered", True)),
+            "endtitle": fold(g.get("endtitle") or "FELICITATIONS !", 40), "endtext": fold(str(g.get("endtext") or "VOUS AVEZ TERMINE TOUS LES NIVEAUX.|MERCI D'AVOIR JOUE !").replace("\r", "").replace("\n", "|"), 250), "levels": levels[:MAX_LEVELS],
             "logo": g.get("logo") or None, "audio": g.get("audio") or {}}
 
 
@@ -400,7 +401,8 @@ def read_clips(pdir, game, warnings):
 
 
 def game_text(game, level_texts):
-    out = ["title " + fold(game["title"] or "JEU", 40), "subtitle " + fold(game["subtitle"], 80), "timer %d" % (1 if game["timer"] else 0)]
+    out = ["title " + fold(game["title"] or "JEU", 40), "subtitle " + fold(game["subtitle"], 80), "timer %d" % (1 if game["timer"] else 0),
+           "ordered %d" % (1 if game["ordered"] else 0), "endtitle " + game["endtitle"], "endtext " + game["endtext"]]
     lg = game["logo"]
     if lg and lg.get("runs"):
         out.append("logo %d %d" % (int(lg["w"]), int(lg["h"])))
@@ -458,9 +460,10 @@ def export(scene_path, out_path):
         for x, y, w, c in lg["runs"][:LOGO_MAX_RUNS]:
             L.append("  { %d, %d, %d, 0x%06X }," % (int(x), int(y), int(w), color(c)))
         L.append("};")
-    L.append('static const GameMeta meta = { "%s", "%s", %d, %d, %s, %d, %s };' % (
+    L.append('static const GameMeta meta = { "%s", "%s", %d, %d, %s, %d, %s, %s, "%s", "%s" };' % (
         fold(game["title"] or "JEU", 40), fold(game["subtitle"], 80), int(lg["w"]) if lg else 0, int(lg["h"]) if lg else 0,
-        "logo_runs" if lg else "0", len(lg["runs"][:LOGO_MAX_RUNS]) if lg else 0, "true" if game["timer"] else "false"))
+        "logo_runs" if lg else "0", len(lg["runs"][:LOGO_MAX_RUNS]) if lg else 0, "true" if game["timer"] else "false",
+        "true" if game["ordered"] else "false", game["endtitle"], game["endtext"]))
     clips = read_clips(pdir, game, warnings)
     for slot, (rate, arr) in clips.items():
         L.append("static const uint8_t clip_%d[] = {" % slot)        # µ-law 8 bits

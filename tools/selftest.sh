@@ -27,6 +27,11 @@ echo "== logique des objets (plateformes fragiles, tapis, portails)"
 gcc $SAN tests/test_objects.c src/render.c src/gfx_soft.c src/scene_load.c src/audio.c src/game.c platform/host/audio_none.c -o /tmp/ps_obj -lm || fail "compilation test objets"
 /tmp/ps_obj >/dev/null || fail "test objets"
 
+echo "== niveaux dans l'ordre, personnages, écran de fin"
+rm -f "$SAVE"/hps_*.sav
+gcc $SAN tests/test_app.c src/render.c src/gfx_soft.c src/scene_load.c src/audio.c src/game.c src/app.c platform/host/audio_none.c generated/scene_data.c -o /tmp/ps_app -lm || fail "compilation test appli"
+/tmp/ps_app || fail "test appli"
+
 echo "== écran tactile (boutons touchables sur chaque écran)"
 for m in title menu pause win credits play; do PS_UI=/tmp/ui_$m.ppm ./ps_host 3 /tmp/x.ppm 0 "" $m >/dev/null || fail "écran tactile ($m)"; done
 

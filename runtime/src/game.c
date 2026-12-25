@@ -49,6 +49,28 @@ static float wrap_pi(float a) {
     return a;
 }
 
+typedef struct { const char *name; uint32_t legs, body, head, nose; } Skin;
+static const Skin SKINS[] = {
+    { "BLEU",   0x24408F, 0x2F6FDB, 0xF2C29B, 0xD04030 },
+    { "ROUGE",  0x8F2424, 0xDB3030, 0xF2C29B, 0x2040C0 },
+    { "VERT",   0x1F6B2E, 0x38B84C, 0xF2C29B, 0xE0B020 },
+    { "JAUNE",  0xA07A10, 0xF0C020, 0xF2C29B, 0x2F6FDB },
+    { "VIOLET", 0x55308F, 0x8E50DB, 0xF2C29B, 0xF0D040 },
+    { "ROSE",   0xA8406F, 0xF070A8, 0xF2C29B, 0x8030B0 },
+    { "ORANGE", 0x9A4A10, 0xF08A20, 0xF2C29B, 0x2F6FDB },
+    { "NINJA",  0x15151C, 0x2A2A38, 0xE8C8A8, 0xD02020 },
+    { "ROBOT",  0x4A5868, 0x8FA3B8, 0xC8D4E0, 0x40E0F0 },
+};
+#define N_SKINS ((int)(sizeof SKINS / sizeof SKINS[0]))
+static int s_skin;
+int game_skin_count(void) { return N_SKINS; }
+const char *game_skin_name(int i) { return SKINS[(i % N_SKINS + N_SKINS) % N_SKINS].name; }
+void game_set_skin(int i) { s_skin = (i % N_SKINS + N_SKINS) % N_SKINS; }
+void game_skin_colors(int i, uint32_t *legs, uint32_t *body, uint32_t *head, uint32_t *nose) {
+    const Skin *k = &SKINS[(i % N_SKINS + N_SKINS) % N_SKINS];
+    *legs = k->legs; *body = k->body; *head = k->head; *nose = k->nose;
+}
+
 static void respawn(Game *g) {
     g->p.pos = g->respawnPos;
     g->p.vel = v3(0, 0, 0);
@@ -612,14 +634,15 @@ void game_draw(Game *g) {
         float air = p->onGround ? 0.0f : 1.0f;
         float lsw = p->onGround ? sw * 0.28f : 0.22f * air, asw = p->onGround ? -sw * 0.25f : -0.18f;
         Vec3 P = p->pos;
+        const Skin *sk = &SKINS[s_skin];
         #define PART(a_rx, a_fw, a_h, a_sx, a_sy, a_sz, a_col) gfx_draw_box(v3(P.x + cy * (a_rx) + sy * (a_fw), P.y + (a_h) + bob, P.z + sy * (a_rx) - cy * (a_fw)), v3(a_sx, a_sy, a_sz), a_col)
-        PART(-0.2f,  lsw, 0.22f, 0.3f, 0.44f, 0.3f, 0x24408F);     /* jambes */
-        PART( 0.2f, -lsw, 0.22f, 0.3f, 0.44f, 0.3f, 0x24408F);
-        PART(0.0f, 0.0f, 0.78f, 0.8f, 0.68f, 0.7f, 0x2F6FDB);       /* torse */
-        PART(-0.52f,  asw, 0.78f, 0.2f, 0.6f, 0.22f, 0x2F6FDB);    /* bras */
-        PART( 0.52f, -asw, 0.78f, 0.2f, 0.6f, 0.22f, 0x2F6FDB);
-        PART(0.0f, 0.0f, 1.42f, 0.6f, 0.6f, 0.6f, 0xF2C29B);        /* tête */
-        PART(0.0f, 0.38f, 1.42f, 0.2f, 0.2f, 0.2f, 0xD04030);       /* nez */
+        PART(-0.2f,  lsw, 0.22f, 0.3f, 0.44f, 0.3f, sk->legs);     /* jambes */
+        PART( 0.2f, -lsw, 0.22f, 0.3f, 0.44f, 0.3f, sk->legs);
+        PART(0.0f, 0.0f, 0.78f, 0.8f, 0.68f, 0.7f, sk->body);       /* torse */
+        PART(-0.52f,  asw, 0.78f, 0.2f, 0.6f, 0.22f, sk->body);    /* bras */
+        PART( 0.52f, -asw, 0.78f, 0.2f, 0.6f, 0.22f, sk->body);
+        PART(0.0f, 0.0f, 1.42f, 0.6f, 0.6f, 0.6f, sk->head);        /* tête */
+        PART(0.0f, 0.38f, 1.42f, 0.2f, 0.2f, 0.2f, sk->nose);       /* nez */
         #undef PART
     }
 
