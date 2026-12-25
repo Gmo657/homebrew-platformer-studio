@@ -1,6 +1,9 @@
 title Demo Plateformes
 subtitle 16 niveaux - tous les objets du studio
 timer 1
+ordered 1
+endtitle FELICITATIONS !
+endtext VOUS AVEZ TERMINE TOUS LES NIVEAUX.|MERCI D'AVOIR JOUE !
 @level
 name Premiers pas
 sky 7EC8F0

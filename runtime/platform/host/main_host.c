@@ -65,6 +65,8 @@ int main(int argc, char **argv) {
         if (mode[0] == 'p') { in.start = true; app_update(&app, &in, 1.0f / 60.0f); in.start = false; in.ly = -1.0f; app_update(&app, &in, 1.0f / 60.0f); in.ly = 0; }
         else { app.game.state = 1; app.game.stateT = 0; app_update(&app, &in, 1.0f / 60.0f); }
     }
+    if (strcmp(mode, "end") == 0) { app.screen = 4; app.skin = 7; game_set_skin(7); for (int i = 0; i < app.nlev; i++) { app.done[i] = true; app.full[i] = i % 3 == 0; app.best[i] = 30.0f + (float)i; } }
+    if (strncmp(mode, "skin", 4) == 0) { app.skin = atoi(mode + 4); game_set_skin(app.skin); }
     if (strcmp(mode, "credits") == 0) { in.reset = true; app_update(&app, &in, 1.0f / 60.0f); in.reset = false; }
     for (int i = 0; i < frames; i++) {
         memset(&in, 0, sizeof in); in.px = in.py = -1;

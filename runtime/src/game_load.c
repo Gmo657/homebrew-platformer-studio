@@ -4,7 +4,7 @@
 #define PS_TEXT 1
 #include "ps.h"
 
-static char s_title[64], s_sub[100];
+static char s_title[64], s_sub[100], s_endt[48], s_endx[260];
 static LogoRun s_logo[1400];
 static GameMeta s_meta;
 static const char *s_text;
@@ -29,6 +29,7 @@ static unsigned to_hex(const char **p, const char *e) {
     }
     return v & 0xFFFFFF;
 }
+static void set_str(char *d, const char *s) { while ((*d++ = *s++)) {} }
 static bool starts(const char *p, const char *e, const char *kw) {
     while (*kw) { if (p >= e || *p != *kw) return false; p++; kw++; }
     return p >= e || *p == ' ' || *p == '\n' || *p == '\r';
@@ -42,7 +43,8 @@ static void copy_rest(const char *p, const char *e, char *out, int cap) {
 
 bool game_parse(const char *text, int len) {
     s_text = text; s_n = 0; s_title[0] = s_sub[0] = 0;
-    s_meta.title = s_title; s_meta.subtitle = s_sub; s_meta.logoW = s_meta.logoH = 0; s_meta.logo = s_logo; s_meta.nlogo = 0; s_meta.timer = true;
+    s_meta.title = s_title; s_meta.subtitle = s_sub; s_meta.logoW = s_meta.logoH = 0; s_meta.logo = s_logo; s_meta.nlogo = 0; s_meta.timer = true; s_meta.ordered = true;
+    set_str(s_endt, "FELICITATIONS !"); set_str(s_endx, "VOUS AVEZ TERMINE TOUS LES NIVEAUX.|MERCI D'AVOIR JOUE !"); s_meta.endTitle = s_endt; s_meta.endText = s_endx;
     const char *p = text, *end = text + len;
     int cur = -1;
     while (p < end) {
@@ -56,6 +58,9 @@ bool game_parse(const char *text, int len) {
             const char *q;
             if (starts(p, le, "title")) copy_rest(p + 5, le, s_title, sizeof s_title);
             else if (starts(p, le, "subtitle")) copy_rest(p + 8, le, s_sub, sizeof s_sub);
+            else if (starts(p, le, "ordered")) { q = p + 7; s_meta.ordered = to_int(&q, le) != 0; }
+            else if (starts(p, le, "endtitle")) copy_rest(p + 8, le, s_endt, sizeof s_endt);
+            else if (starts(p, le, "endtext")) copy_rest(p + 7, le, s_endx, sizeof s_endx);
             else if (starts(p, le, "timer")) { q = p + 5; s_meta.timer = to_int(&q, le) != 0; }
             else if (starts(p, le, "logo")) { q = p + 4; s_meta.logoW = to_int(&q, le); s_meta.logoH = to_int(&q, le); }
             else if (starts(p, le, "run") && s_meta.nlogo < 1400) {

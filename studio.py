@@ -115,7 +115,7 @@ def game_info(name):
         pp = os.path.join(pdir, "audio", "%s.pcm" % k)
         if str(k).isdigit() and os.path.isfile(pp):
             audio[k] = {"rate": int(m.get("rate", 32000)), "name": clean_text(m.get("name", "son"), 40), "n": os.path.getsize(pp) // 2}
-    return {"title": g["title"], "subtitle": g["subtitle"], "timer": g["timer"], "logo": g["logo"], "levels": levels, "audio": audio}
+    return {"title": g["title"], "subtitle": g["subtitle"], "timer": g["timer"], "ordered": g.get("ordered", True), "endtitle": g.get("endtitle", ""), "endtext": g.get("endtext", ""), "logo": g["logo"], "levels": levels, "audio": audio}
 
 
 def set_game_fields(name, d):
@@ -126,6 +126,12 @@ def set_game_fields(name, d):
         g["subtitle"] = clean_text(d["subtitle"], 80)
     if "timer" in d:
         g["timer"] = bool(d["timer"])
+    if "ordered" in d:
+        g["ordered"] = bool(d["ordered"])
+    if "endtitle" in d:
+        g["endtitle"] = clean_text(d["endtitle"], 40)
+    if "endtext" in d:
+        g["endtext"] = "\n".join(clean_text(x, 60) for x in str(d["endtext"]).split("\n")[:6])
     if "logo" in d:
         lg = d["logo"]
         if not lg:

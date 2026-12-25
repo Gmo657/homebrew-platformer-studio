@@ -81,9 +81,16 @@ typedef struct {
     const char *title, *subtitle;
     int logoW, logoH; const LogoRun *logo; int nlogo;               /* logo facultatif (nlogo = 0 : titre en texte) */
     bool timer;                                                      /* chronomètre et records activés par défaut */
+    bool ordered;                                                    /* niveaux à faire dans l'ordre (le suivant se débloque) */
+    const char *endTitle, *endText;                                  /* écran de fin ; endText : lignes séparées par '|' */
 } GameMeta;
 
 const GameMeta  *game_meta(void);
+/* Personnages (couleurs du héros en blocs ; un personnage importé dans l'éditeur les remplace) */
+int         game_skin_count(void);
+const char *game_skin_name(int i);
+void        game_set_skin(int i);
+void        game_skin_colors(int i, uint32_t *legs, uint32_t *body, uint32_t *head, uint32_t *nose);
 int              level_count(void);
 const SceneData *level_open(int i);       /* le pointeur précédent peut devenir invalide (web) */
 void             game_audio_setup(void);  /* enregistre les sons personnalisés (consoles) */
@@ -216,13 +223,15 @@ void text_draw(int x, int y, int scale, const char *s, uint32_t color);
 int  text_width(const char *s, int scale);
 
 /* ---------- Menu tactile (écran du bas : 3DS, 320x240) ---------- */
-enum { UI_NONE, UI_PLAY, UI_CREDITS, UI_BACK, UI_PAUSE, UI_RESUME, UI_RESTART, UI_TIMER, UI_MENU, UI_NEXT, UI_PGPREV, UI_PGNEXT, UI_LEVEL0 = 100 };
+enum { UI_NONE, UI_PLAY, UI_CREDITS, UI_BACK, UI_PAUSE, UI_RESUME, UI_RESTART, UI_TIMER, UI_MENU, UI_NEXT, UI_PGPREV, UI_PGNEXT, UI_SKINPREV, UI_SKINNEXT, UI_LEVEL0 = 100 };
 typedef struct { short x, y, w, h; int id; const char *label; } UiBtn;
 #define UI_W 320
 #define UI_H 240
 
 typedef struct {
-    int screen;                  /* 0 titre, 1 menu des niveaux, 2 jeu, 3 crédits */
+    int screen;                  /* 0 titre, 1 menu des niveaux, 2 jeu, 3 crédits, 4 fin du jeu */
+    int skin;                    /* personnage choisi (game_skin_*) */
+    bool endPending;             /* le dernier niveau vient d'être terminé : afficher la fin */
     float t;
     int sel, cur, nlev;
     bool done[PS_MAX_LEVELS];

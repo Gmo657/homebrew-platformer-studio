@@ -64,6 +64,11 @@
     <label>Titre <input id="gTitle" maxlength="40"></label>
     <label>Sous-titre <input id="gSub" maxlength="80"></label>
     <label>Chronomètre et records <input type="checkbox" id="gTimer" checked></label>
+    <label>Niveaux dans l'ordre (verrouillés) <input type="checkbox" id="gOrdered" checked></label>
+    <h3>🏁 Écran de fin</h3>
+    <label>Titre <input id="gEndTitle" maxlength="40" placeholder="FELICITATIONS !"></label>
+    <label>Message (1 ligne = 1 ligne à l'écran)<textarea id="gEndText" rows="4" maxlength="300" placeholder="Vous avez termine tous les niveaux.&#10;Merci d'avoir joue !"></textarea></label>
+    <small class="help">Affiché une seule fois, quand le joueur termine le dernier niveau restant. Le joueur choisit son personnage sur l'écran titre (◀ ▶).</small>
     <label>Logo (image) <input type="file" id="logoFile" accept="image/*" style="width:120px"></label>
     <div class="row"><canvas id="prevLogo" width="192" height="96"></canvas></div>
     <div class="row"><button id="logoClear">Retirer le logo</button><small id="logoStatus">Titre en texte</small></div>
