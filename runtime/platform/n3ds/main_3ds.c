@@ -43,7 +43,6 @@ int main(void) {
 
     static App app;
     app_init(&app, -1);
-    { bool n3 = false; APT_CheckNew3DS(&n3); game_set_quality(n3 ? 1 : 0); ps_trace(n3 ? "qualité moyenne (New 3DS)" : "qualité basse (3DS d'origine)"); }
     ps_trace("app_init ok");
     int frameNo = 0;
     u64 last = osGetTime();

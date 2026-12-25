@@ -23,7 +23,6 @@ int main(void) {
 
     static App app;
     app_init(&app, -1);
-    game_set_quality(1);
     u64 last = gettime();
 
     while (!app.quit) {

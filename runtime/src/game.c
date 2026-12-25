@@ -409,19 +409,9 @@ void game_update(Game *g, const Input *in, float dt) {
 }
 
 /* ---------------------------------------------------------------- ciel et textures (communs à toutes les plateformes) */
-/* Qualité des effets décoratifs (ciel, textures), réglée par chaque plateforme :
- *   0 = bas   (3DS d'origine, rendu CPU)       : ciel simplifié, quelques dalles proches
- *   1 = moyen (New 3DS, Wii)                    : ciel complet allégé, motifs plus gros
- *   2 = haut  (PC, Web, Wii U)                  : tout, avec liseré sur les plateformes */
-#ifndef PS_FX_DEFAULT
-#define PS_FX_DEFAULT 2
-#endif
-static int s_fx = PS_FX_DEFAULT;
-void game_set_quality(int q) { s_fx = q < 0 ? 0 : (q > 2 ? 2 : q); }
-int game_quality(void) { return s_fx; }
-static const int FX_BANDS[3] = {8, 14, 24}, FX_CLOUDS[3] = {3, 5, 7}, FX_STARS[3] = {10, 20, 34};
-static const int FX_BUDGET[3] = {28, 60, 110}, FX_TILES[3] = {3, 4, 8};
-static const float FX_DIST[3] = {9.0f, 14.0f, 20.0f};
+/* Effets décoratifs (ciel, textures) : un seul réglage, identique sur toutes les plateformes, pensé pour rester fluide partout. */
+enum { FX_BANDS = 14, FX_CLOUDS = 5, FX_STARS = 20, FX_BUDGET = 60, FX_TILES = 4 };
+#define FX_DIST 14.0f
 
 static uint32_t mixc(uint32_t a, uint32_t b, float t) {
     if (t < 0) t = 0;
@@ -439,7 +429,7 @@ static void disc(int cx, int cy, int r, uint32_t col) {
 static void draw_sky(const Game *g) {
     uint32_t sky = g->sc->sky;
     float lum = (0.3f * ((sky >> 16) & 255) + 0.59f * ((sky >> 8) & 255) + 0.11f * (sky & 255)) / 255.0f;
-    int nb = FX_BANDS[s_fx], bh = 240 / nb;
+    int nb = FX_BANDS, bh = 240 / nb;
     for (int i = 0; i < nb; i++) {                                           /* dégradé : plus profond en haut, brume à l'horizon */
         float k = (float)i / (float)(nb - 1);
         uint32_t c = k < 0.7f ? mixc(sky, 0x1030A0, (0.7f - k) / 0.7f * 0.28f) : mixc(sky, 0xFFFFFF, (k - 0.7f) / 0.3f * 0.35f);
@@ -448,7 +438,7 @@ static void draw_sky(const Game *g) {
     float yaw = atan2f(g->camTgt.x - g->camEye.x, g->camTgt.z - g->camEye.z);
     const float PXR = 263.0f;                                                /* pixels par radian (champ horizontal ~87°) */
     if (lum < 0.4f) {                                                         /* ciel sombre : étoiles et lune */
-        for (int i = 0; i < FX_STARS[s_fx]; i++) {
+        for (int i = 0; i < FX_STARS; i++) {
             float az = (float)(i * 37 % 63) / 63.0f * 2 * PI_F, el = 6.0f + (float)(i * 53 % 29) * 4.5f;
             float dx = angdiff(az - yaw);
             if (dx > -0.85f && dx < 0.85f) gfx_rect(200 + (int)(dx * PXR), (int)el, (i & 3) == 0 ? 2 : 1, (i & 3) == 0 ? 2 : 1, 0xF4F4FF);
@@ -459,7 +449,7 @@ static void draw_sky(const Game *g) {
     }
     float ds = angdiff(0.9f - yaw);
     if (ds > -1.0f && ds < 1.0f) { int sx = 200 + (int)(ds * PXR); disc(sx, 40, 22, mixc(sky, 0xFFF3B0, 0.35f)); disc(sx, 40, 15, 0xFFE46B); disc(sx, 40, 11, 0xFFF6A8); }
-    for (int i = 0; i < FX_CLOUDS[s_fx]; i++) {                              /* nuages qui dérivent lentement */
+    for (int i = 0; i < FX_CLOUDS; i++) {                              /* nuages qui dérivent lentement */
         float az = (float)i * 0.95f + g->t * 0.012f * (1.0f + (float)(i & 1) * 0.6f), dx = angdiff(az - yaw);
         if (dx < -1.0f || dx > 1.0f) continue;
         int x = 200 + (int)(dx * PXR), y = 22 + (i * 37 % 46), w = 22 + (i * 13 % 16);
@@ -471,8 +461,8 @@ static void draw_sky(const Game *g) {
 
 static void draw_decor(const Game *g) {                                      /* motifs sur le dessus des plateformes : damier, planches */
     const SceneData *sc = g->sc;
-    int budget = FX_BUDGET[s_fx];
-    float maxd = FX_DIST[s_fx];
+    int budget = FX_BUDGET;
+    float maxd = FX_DIST;
     for (int i = 0; i < sc->nboxes && budget > 0; i++) {
         const SceneBox *b = &sc->boxes[i];
         float ex = fabsf(b->pos.x - g->p.pos.x) - b->size.x * 0.5f, ez = fabsf(b->pos.z - g->p.pos.z) - b->size.z * 0.5f;
@@ -480,21 +470,12 @@ static void draw_decor(const Game *g) {                                      /* 
         if (ez < 0) ez = 0;
         if (ex * ex + ez * ez > maxd * maxd || b->size.x < 1.5f || b->size.z < 1.5f) continue;
         int nx = (int)(b->size.x + 0.5f), nz = (int)(b->size.z + 0.5f);
-        if (nx > FX_TILES[s_fx]) nx = FX_TILES[s_fx];
-        if (nz > FX_TILES[s_fx]) nz = FX_TILES[s_fx];
+        if (nx > FX_TILES) nx = FX_TILES;
+        if (nz > FX_TILES) nz = FX_TILES;
         float tw = b->size.x / nx, td = b->size.z / nz, top = b->pos.y + b->size.y * 0.5f + 0.012f;
         float x0 = b->pos.x - b->size.x * 0.5f, z0 = b->pos.z - b->size.z * 0.5f;
         int r = (b->color >> 16) & 255, gg = (b->color >> 8) & 255, bl = b->color & 255;
         bool grass = gg > r + 12 && gg > bl + 12, wood = !grass && r > gg + 10 && gg > bl + 5 && r < 200;
-        if (s_fx == 2 && budget > 4) {                                      /* liseré sombre autour du dessus (haut de gamme) */
-            uint32_t lip = mixc(b->color, 0x000000, 0.18f);
-            float lt = top + 0.002f;
-            gfx_draw_box(v3(b->pos.x, lt, z0 + 0.05f), v3(b->size.x, 0.024f, 0.1f), lip);
-            gfx_draw_box(v3(b->pos.x, lt, z0 + b->size.z - 0.05f), v3(b->size.x, 0.024f, 0.1f), lip);
-            gfx_draw_box(v3(x0 + 0.05f, lt, b->pos.z), v3(0.1f, 0.024f, b->size.z), lip);
-            gfx_draw_box(v3(x0 + b->size.x - 0.05f, lt, b->pos.z), v3(0.1f, 0.024f, b->size.z), lip);
-            budget -= 4;
-        }
         if (wood) {                                                          /* planches : joints sombres + teintes alternées */
             for (int ix = 0; ix < nx && budget > 0; ix++, budget--) {
                 float cx = x0 + (ix + 0.5f) * tw;

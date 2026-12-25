@@ -52,7 +52,6 @@ int main(int argc, char **argv) {
     gfx_soft_attach(&fr); gfx_init(NULL);
     static App app;
     bool play = strcmp(mode, "play") == 0 || strncmp(mode, "level", 5) == 0;     /* levelN : joue le niveau N (1 = premier) */
-    if (getenv("PS_FX")) game_set_quality(atoi(getenv("PS_FX")));          /* essai des niveaux de qualité */
     app_init(&app, strcmp(mode, "play") == 0 ? 0 : (strncmp(mode, "level", 5) == 0 ? atoi(mode + 5) - 1 : -1));
     Input in; memset(&in, 0, sizeof in); in.px = in.py = -1;
     if (!play && strncmp(mode, "menu", 4) == 0) {

@@ -29,7 +29,6 @@ int main(void) {
 
     static App app;
     app_init(&app, -1);
-    game_set_quality(0);                                  /* rendu CPU : effets minimaux */
     u64 last = osGetTime();
 
     while (aptMainLoop() && !app.quit) {
