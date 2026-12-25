@@ -282,9 +282,7 @@ def gen_level(L, sc, pdir, P):
     for k, cnt in sorted(links.items()):
         if cnt != 2:
             warnings.append("Portail n°%d : %d exemplaire(s) (il en faut exactement 2 avec le même numéro)." % (k, cnt))
-    tris, werr = load_character(pdir, sc)
-    if werr:
-        warnings.append(werr)
+    tris = []                                      # les personnages sont globaux au jeu (load_characters)
 
     start = starts[0]["pos"] if starts else [0, 2, 0]
     def arr(ctype, name, items, fmt, empty):
@@ -343,6 +341,73 @@ def fold(t, n=60):
     return " ".join(t.replace("\n", " ").replace('"', "'").replace("\\", "/").split())[:n]
 
 
+CHAR_MAX = 8
+RIG_DEFAULT = {"hip": 0.46, "shoulder": 0.72, "torso": 0.16}
+
+
+def clean_characters(raw, pdir, levels):
+    """Liste des personnages du jeu : [{id, name, facing, height, hip, shoulder, torso}].
+    Ancien format : un seul character.obj à la racine du projet (réglages dans scene.json) -> personnage « legacy »."""
+    out = []
+    if isinstance(raw, list):
+        for c in raw[:CHAR_MAX]:
+            if not isinstance(c, dict) or not re.fullmatch(r"[A-Za-z0-9_-]{1,16}", str(c.get("id", ""))):
+                continue
+            num = lambda k, d, lo, hi: max(lo, min(hi, float(c.get(k, d) if isinstance(c.get(k, d), (int, float)) else d)))
+            out.append({"id": str(c["id"]), "name": fold(c.get("name") or "PERSO", 14).upper() or "PERSO",
+                        "facing": "+z" if str(c.get("facing", "-z")).lower() in ("+z", "z+") else "-z",
+                        "height": num("height", 1.6, 0.5, 3.0), "hip": num("hip", RIG_DEFAULT["hip"], 0.2, 0.7),
+                        "shoulder": num("shoulder", RIG_DEFAULT["shoulder"], 0.4, 0.95), "torso": num("torso", RIG_DEFAULT["torso"], 0.03, 0.45)})
+    elif os.path.exists(os.path.join(pdir, "character.obj")):
+        facing, height = "-z", 1.6
+        try:
+            with open(os.path.join(pdir, levels[0]), encoding="utf-8") as fh:
+                ch = json.load(fh).get("character") or {}
+            facing, height = ch.get("facing", "-z"), float(ch.get("height", 1.6))
+        except (OSError, ValueError, TypeError):
+            pass
+        out.append(dict({"id": "legacy", "name": "PERSO", "facing": facing, "height": max(0.5, min(3.0, height))}, **RIG_DEFAULT))
+    return out
+
+
+def char_file(pdir, cid):
+    return os.path.join(pdir, "character.obj" if cid == "legacy" else os.path.join("characters", cid + ".obj"))
+
+
+def rig_parts(tris, hip=0.46, shoulder=0.72, torso=0.16):
+    """Squelette automatique : numéro de partie par triangle (0 corps, 1/2 jambe G/D, 3/4 bras G/D).
+    Jambes : sous la hanche. Bras : hors du torse (|x| > torso x hauteur), entre la hanche et l'épaule.
+    Retourne (parties, hauteur de hanche, hauteur d'épaule) en mètres."""
+    H = max((max(p[1], p[4], p[7]) for p, _ in tris), default=1.0) or 1.0
+    parts = []
+    for p, _ in tris:
+        cx, cy = (p[0] + p[3] + p[6]) / 3.0, (p[1] + p[4] + p[7]) / 3.0
+        left = cx < 0
+        if abs(cx) > torso * H and 0.8 * hip * H <= cy <= (shoulder + 0.04) * H:
+            parts.append(3 if left else 4)
+        elif cy < hip * H:
+            parts.append(1 if left else 2)
+        else:
+            parts.append(0)
+    return parts, hip * H, shoulder * H
+
+
+def load_characters(pdir, game):
+    """[{id, name, tris, parts, hipY, shoulderY}] pour les personnages importables du jeu."""
+    out = []
+    for ch in game.get("characters", []):
+        p = char_file(pdir, ch["id"])
+        if not os.path.exists(p):
+            continue
+        with open(p, encoding="utf-8", errors="replace") as fh:
+            tris, _ = obj_to_tris(fh.read(), "", ch["facing"], ch["height"])
+        if not tris:
+            continue
+        parts, hy, sy = rig_parts(tris, ch["hip"], ch["shoulder"], ch["torso"])
+        out.append(dict(ch, tris=tris, parts=parts, hipY=hy, shoulderY=sy))
+    return out
+
+
 def load_game(pdir):
     """game.json (titre, logo, niveaux, sons) ; valeurs par défaut si absent."""
     g = {}
@@ -351,8 +416,9 @@ def load_game(pdir):
         with open(gp, encoding="utf-8") as fh:
             g = json.load(fh)
     levels = [x for x in g.get("levels", []) if re.fullmatch(r"[A-Za-z0-9_-]+\.json", str(x))] or ["scene.json"]
+    chars = clean_characters(g.get("characters"), pdir, levels)
     return {"title": g.get("title", ""), "subtitle": g.get("subtitle", ""), "timer": bool(g.get("timer", True)), "ordered": bool(g.get("ordered", True)),
-            "endtitle": fold(g.get("endtitle") or "FELICITATIONS !", 40), "endtext": fold(str(g.get("endtext") or "VOUS AVEZ TERMINE TOUS LES NIVEAUX.|MERCI D'AVOIR JOUE !").replace("\r", "").replace("\n", "|"), 250), "levels": levels[:MAX_LEVELS],
+            "endtitle": fold(g.get("endtitle") or "FELICITATIONS !", 40), "endtext": fold(str(g.get("endtext") or "VOUS AVEZ TERMINE TOUS LES NIVEAUX.|MERCI D'AVOIR JOUE !").replace("\r", "").replace("\n", "|"), 250), "levels": levels[:MAX_LEVELS], "characters": chars,
             "logo": g.get("logo") or None, "audio": g.get("audio") or {}}
 
 
@@ -400,7 +466,7 @@ def read_clips(pdir, game, warnings):
     return clips
 
 
-def game_text(game, level_texts):
+def game_text(game, level_texts, chars=()):
     out = ["title " + fold(game["title"] or "JEU", 40), "subtitle " + fold(game["subtitle"], 80), "timer %d" % (1 if game["timer"] else 0),
            "ordered %d" % (1 if game["ordered"] else 0), "endtitle " + game["endtitle"], "endtext " + game["endtext"]]
     lg = game["logo"]
@@ -411,6 +477,10 @@ def game_text(game, level_texts):
     for t in level_texts:
         out.append("@level")
         out.append(t.rstrip("\n"))
+    for c in chars:                                   # personnages importés : triangles + numéro de partie du squelette
+        out.append("@char %d %d %s" % (round(c["hipY"] * 1000), round(c["shoulderY"] * 1000), c["name"]))
+        for (pts, col), part in zip(c["tris"], c["parts"]):
+            out.append("tri %s %06X %d" % (" ".join("%g" % x for x in pts), col, part))
     return "\n".join(out) + "\n"
 
 
@@ -424,11 +494,10 @@ def build_game_text(pdir):
         if i == 0:
             first = dict(sc.get("meta") or {}, name=sc.get("name"))
         sc["name"] = fold(sc.get("name") or ("Niveau %d" % (i + 1)), 28) or ("Niveau %d" % (i + 1))
-        tris, _ = load_character(pdir, sc)
-        texts.append(level_text(sc, tris))
+        texts.append(level_text(sc))
     if not game["title"]:
         game["title"] = first.get("title") or first.get("name") or "Mon jeu"
-    return game_text(game, texts)
+    return game_text(game, texts, load_characters(pdir, game))
 
 
 def export(scene_path, out_path):
@@ -447,7 +516,7 @@ def export(scene_path, out_path):
         sc["name"] = fold(sc.get("name") or ("Niveau %d" % (i + 1)), 28) or ("Niveau %d" % (i + 1))
         w, tris = gen_level(L, sc, pdir, "L%d_" % i)
         warnings += ["Niveau %d : %s" % (i + 1, x) for x in w]
-        texts.append(level_text(sc, tris))
+        texts.append(level_text(sc))
     if not game["title"]:
         game["title"] = first_meta.get("title") or first_meta.get("name") or "Mon jeu"
     L.append("static const SceneData *const g_levels[] = {")
@@ -464,6 +533,19 @@ def export(scene_path, out_path):
         fold(game["title"] or "JEU", 40), fold(game["subtitle"], 80), int(lg["w"]) if lg else 0, int(lg["h"]) if lg else 0,
         "logo_runs" if lg else "0", len(lg["runs"][:LOGO_MAX_RUNS]) if lg else 0, "true" if game["timer"] else "false",
         "true" if game["ordered"] else "false", game["endtitle"], game["endtext"]))
+    chs = load_characters(pdir, game)
+    for i, c in enumerate(chs):
+        L.append("static const MeshTri char%d_tris[] = {" % i)
+        for pts, col in c["tris"]:
+            L.append("  { { %s }, 0x%06X }," % (",".join("%.4ff" % x for x in pts), col))
+        L.append("};")
+        L.append("static const unsigned char char%d_part[] = { %s };" % (i, ",".join(str(x) for x in c["parts"])))
+        L.append("static const Mesh char%d = { char%d_tris, %d, char%d_part, %.4ff, %.4ff };" % (i, i, len(c["tris"]), i, c["hipY"], c["shoulderY"]))
+    L.append("static const Mesh *const g_chars[] = { %s0 };" % "".join("&char%d, " % i for i in range(len(chs))))
+    L.append("static const char *const g_char_names[] = { %s0 };" % "".join('"%s", ' % c["name"] for c in chs))
+    L.append("int game_char_count(void) { return %d; }" % len(chs))
+    L.append("const char *game_char_name(int i) { return (i >= 0 && i < %d) ? g_char_names[i] : \"\"; }" % len(chs))
+    L.append("const Mesh *game_char_mesh(int i) { return (i >= 0 && i < %d) ? g_chars[i] : 0; }" % len(chs))
     clips = read_clips(pdir, game, warnings)
     for slot, (rate, arr) in clips.items():
         L.append("static const uint8_t clip_%d[] = {" % slot)        # µ-law 8 bits
@@ -481,7 +563,7 @@ def export(scene_path, out_path):
     with open(os.path.join(pdir, "level.txt"), "w", encoding="utf-8") as fh:
         fh.write(texts[0])
     with open(os.path.join(pdir, "game.txt"), "w", encoding="utf-8") as fh:
-        fh.write(game_text(game, texts))
+        fh.write(game_text(game, texts, chs))
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(L) + "\n")
@@ -529,9 +611,10 @@ def memory_report(pdir, target):
             pass
     items.append(("Niveaux (%d niveaux, %d objets)" % (len(game["levels"]), nobj), nobj * 28 + len(game["levels"]) * 1024, "niveaux"))
     try:
-        tris, _ = load_character(pdir, {})
-        if tris:
-            items.append(("Personnage (%d triangles)" % len(tris), len(tris) * 48, "personnage"))
+        chs = load_characters(pdir, game)
+        if chs:
+            nt = sum(len(c["tris"]) for c in chs)
+            items.append(("Personnages (%d, %d triangles)" % (len(chs), nt), nt * 49 * 2, "personnage"))
     except Exception:
         pass
     lg = game.get("logo")

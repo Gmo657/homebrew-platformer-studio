@@ -32,6 +32,15 @@ rm -f "$SAVE"/hps_*.sav
 gcc $SAN tests/test_app.c src/render.c src/gfx_soft.c src/scene_load.c src/audio.c src/game.c src/app.c platform/host/audio_none.c generated/scene_data.c -o /tmp/ps_app -lm || fail "compilation test appli"
 /tmp/ps_app || fail "test appli"
 
+echo "== personnage importé : squelette automatique, identique compilé / game.txt"
+python3 ../tools/test_rig.py --project /tmp/rigtest || fail "test squelette"
+gcc -O1 -std=gnu11 -Iinclude -DPS_SAVE_DIR=\"$SAVE\" src/render.c src/gfx_soft.c src/scene_load.c src/audio.c src/game.c src/app.c platform/host/main_host.c platform/host/audio_none.c /tmp/rigtest/scene_data.c -o /tmp/ps_rigc -lm || fail "compilation personnage"
+for m in skin9 play; do
+  rm -f "$SAVE"*.sav; /tmp/ps_rigc 60 /tmp/rc_$m.ppm 0.4 "" $m >/dev/null || fail "personnage ($m)"
+  rm -f "$SAVE"*.sav; ./ps_host_text 60 /tmp/rt_$m.ppm 0.4 /tmp/rigtest/game.txt $m >/dev/null || fail "personnage texte ($m)"
+  cmp -s /tmp/rc_$m.ppm /tmp/rt_$m.ppm || fail "personnage : rendu différent ($m)"
+done
+
 echo "== écran tactile (boutons touchables sur chaque écran)"
 for m in title menu pause win credits play; do PS_UI=/tmp/ui_$m.ppm ./ps_host 3 /tmp/x.ppm 0 "" $m >/dev/null || fail "écran tactile ($m)"; done
 

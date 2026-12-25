@@ -115,7 +115,7 @@ def game_info(name):
         pp = os.path.join(pdir, "audio", "%s.pcm" % k)
         if str(k).isdigit() and os.path.isfile(pp):
             audio[k] = {"rate": int(m.get("rate", 32000)), "name": clean_text(m.get("name", "son"), 40), "n": os.path.getsize(pp) // 2}
-    return {"title": g["title"], "subtitle": g["subtitle"], "timer": g["timer"], "ordered": g.get("ordered", True), "endtitle": g.get("endtitle", ""), "endtext": g.get("endtext", ""), "logo": g["logo"], "levels": levels, "audio": audio}
+    return {"title": g["title"], "subtitle": g["subtitle"], "timer": g["timer"], "characters": chars_info(name), "ordered": g.get("ordered", True), "endtitle": g.get("endtitle", ""), "endtext": g.get("endtext", ""), "logo": g["logo"], "levels": levels, "audio": audio}
 
 
 def set_game_fields(name, d):
@@ -422,31 +422,93 @@ def save_assets(name, data):
     return saved
 
 
-def save_character(name, obj, mtl):
+def project_chars(name):
+    """Personnages du jeu (liste nettoyée). L'ancien character.obj du projet devient le personnage « legacy »."""
+    g = raw_game(name)
+    d = project_dir(name)
+    levels = [x for x in g.get("levels", []) if isinstance(x, str)] or ["scene.json"]
+    return exporter.clean_characters(g.get("characters"), d, levels)
+
+
+def store_chars(name, chars):
+    g = raw_game(name)
+    g["characters"] = chars
+    write_game(name, g)
+
+
+def count_tris(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return sum(1 for ln in f if ln.startswith("f "))
+    except OSError:
+        return 0
+
+
+def chars_info(name):
+    d = project_dir(name)
+    return [dict(c, tris=count_tris(exporter.char_file(d, c["id"]))) for c in project_chars(name)]
+
+
+def save_character(name, obj, mtl, cid=None, label=None):
+    """Importe un modèle : nouveau personnage (cid=None) ou remplacement du fichier d'un personnage existant."""
     d = project_dir(name)
     ok_tris, note = exporter.obj_to_tris(obj, mtl or "", "-z", 1.0)       # validation + simplification + normalisation
     if not ok_tris:
-        return False, note or "Modèle vide.", 0, None
-    with open(os.path.join(d, "character.obj"), "w", encoding="utf-8") as f:       # forme compacte : <= 1500 triangles, couleurs intégrées
+        return False, note or "Modèle vide.", 0, None, None
+    chars = project_chars(name)
+    if cid is None:
+        if len(chars) >= exporter.CHAR_MAX:
+            return False, "Maximum %d personnages : retirez-en un d'abord." % exporter.CHAR_MAX, 0, None, None
+        k = 1
+        while any(c["id"] == "c%d" % k for c in chars):
+            k += 1
+        cid = "c%d" % k
+        chars.append(dict({"id": cid, "name": exporter.fold(label or "PERSO", 14).upper() or "PERSO", "facing": "-z", "height": 1.6}, **exporter.RIG_DEFAULT))
+    elif not any(c["id"] == cid for c in chars):
+        return False, "Personnage inconnu.", 0, None, None
+    path = exporter.char_file(d, cid)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:                       # forme compacte : <= 1500 triangles, couleurs intégrées
         f.write(exporter.compact_obj(ok_tris))
     mp = os.path.join(d, "character.mtl")
-    if os.path.exists(mp):
+    if cid == "legacy" and os.path.exists(mp):
         os.remove(mp)
-    return True, None, len(ok_tris), note
+    store_chars(name, chars)
+    return True, None, len(ok_tris), note, cid
 
 
-def clear_character(name):
-    for fn in ("character.obj", "character.mtl"):
-        p = os.path.join(project_dir(name), fn)
+def set_character(name, d):
+    chars = project_chars(name)
+    cid = str(d.get("id", ""))
+    c = next((x for x in chars if x["id"] == cid), None)
+    if c is None:
+        return False
+    if d.get("remove"):
+        p = exporter.char_file(project_dir(name), cid)
         if os.path.exists(p):
             os.remove(p)
+        chars = [x for x in chars if x["id"] != cid]
+    else:
+        if "name" in d:
+            c["name"] = exporter.fold(d["name"], 14).upper() or "PERSO"
+        if "facing" in d:
+            c["facing"] = "+z" if str(d["facing"]).lower() in ("+z", "z+") else "-z"
+        for k in ("height", "hip", "shoulder", "torso"):
+            if k in d:
+                try:
+                    c[k] = float(d[k])
+                except (TypeError, ValueError):
+                    pass
+    store_chars(name, exporter.clean_characters(chars, project_dir(name), ["scene.json"]))
+    return True
 
 
-def character_mesh(name):
-    with open(os.path.join(project_dir(name), "scene.json"), encoding="utf-8") as f:
-        sc = json.load(f)
-    tris, werr = exporter.load_character(project_dir(name), sc)
-    return {"tris": [[p, c] for p, c in tris], "warning": werr}
+def character_mesh(name, cid):
+    game = exporter.load_game(project_dir(name))
+    for c in exporter.load_characters(project_dir(name), game):
+        if c["id"] == cid:
+            return {"tris": [[p, col, pt] for (p, col), pt in zip(c["tris"], c["parts"])], "hipY": c["hipY"], "shoulderY": c["shoulderY"]}
+    return {"tris": []}
 
 
 class H(BaseHTTPRequestHandler):
@@ -477,7 +539,7 @@ class H(BaseHTTPRequestHandler):
                                 "projects": sorted(d for d in os.listdir(os.path.join(ROOT, "projects"))
                                                    if os.path.isdir(os.path.join(ROOT, "projects", d)))})
             elif u.path == "/api/character_mesh":
-                self.send(200, character_mesh(q.get("project")))
+                self.send(200, character_mesh(q.get("project"), q.get("id", "")))
             elif u.path == "/api/asset":
                 key = q.get("name", "")
                 p = asset_path(q.get("project"), key) if key in ASSET_NAMES else ""
@@ -556,11 +618,11 @@ class H(BaseHTTPRequestHandler):
                 if cerr:
                     self.send(200, {"ok": False, "error": cerr, "tris": 0})
                 else:
-                    ok, err, n, note = save_character(name, obj, mtl)
-                    self.send(200, {"ok": ok, "error": err, "tris": n, "note": note})
-            elif u.path == "/api/character_clear":
-                clear_character(name)
-                self.send(200, {"ok": True})
+                    label = os.path.splitext(d["files"][0]["name"])[0] if d.get("files") else None
+                    ok, err, n, note, cid = save_character(name, obj, mtl, d.get("id") or None, label)
+                    self.send(200, {"ok": ok, "error": err, "tris": n, "note": note, "id": cid})
+            elif u.path == "/api/character_set":
+                self.send(200, {"ok": set_character(name, json.loads(body))})
             elif u.path == "/api/export_html":
                 out = export_html(name)
                 self.send(200, {"ok": True, "path": os.path.relpath(out, ROOT)})

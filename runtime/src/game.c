@@ -71,6 +71,31 @@ void game_skin_colors(int i, uint32_t *legs, uint32_t *body, uint32_t *head, uin
     *legs = k->legs; *body = k->body; *head = k->head; *nose = k->nose;
 }
 
+static const Mesh *s_cmesh;                                       /* personnage importé choisi (NULL : héros en blocs) */
+void game_set_character(const Mesh *m) { s_cmesh = m; }
+
+/* Squelette automatique : fait pivoter jambes et bras autour de l'axe X (hanche / épaule).
+ * phase : balancement de la marche ; amp : 0 (immobile) à 1 (course) ; air : pose de saut. */
+int game_pose(const Mesh *m, float phase, float amp, bool air, MeshTri *out) {
+    int n = m->ntris < PS_MAX_TRIS ? m->ntris : PS_MAX_TRIS;
+    float sw = sinf(phase) * 0.75f * amp;
+    float ang[5] = { 0, air ? 0.55f : sw, air ? -0.35f : -sw, air ? 2.1f : -sw * 0.9f, air ? 2.4f : sw * 0.9f };
+    float cs[5], sn[5];
+    for (int k = 0; k < 5; k++) { cs[k] = cosf(ang[k]); sn[k] = sinf(ang[k]); }
+    for (int i = 0; i < n; i++) {
+        out[i] = m->tris[i];
+        int pt = m->part ? m->part[i] : 0;
+        if (pt <= 0 || pt > 4) continue;
+        float py = pt <= 2 ? m->hipY : m->shoulderY;
+        for (int k = 0; k < 3; k++) {
+            float y = out[i].v[k * 3 + 1] - py, z = out[i].v[k * 3 + 2];
+            out[i].v[k * 3 + 1] = py + y * cs[pt] - z * sn[pt];
+            out[i].v[k * 3 + 2] = y * sn[pt] + z * cs[pt];
+        }
+    }
+    return n;
+}
+
 static void respawn(Game *g) {
     g->p.pos = g->respawnPos;
     g->p.vel = v3(0, 0, 0);
@@ -626,8 +651,15 @@ void game_draw(Game *g) {
       } }
 
     /* Joueur : personnage importé, sinon blocs animés (jambes, bras, tête, "nez" indiquant la direction) */
-    if (sc->character && sc->character->ntris > 0) {
-        gfx_draw_mesh(sc->character, p->pos, p->yaw);
+    const Mesh *cm = s_cmesh ? s_cmesh : sc->character;
+    if (cm && cm->ntris > 0) {
+        if (cm->part) {                                           /* personnage animé par le squelette automatique */
+            static MeshTri pose[PS_MAX_TRIS];
+            float spd = sqrtf(p->vel.x * p->vel.x + p->vel.z * p->vel.z) / RUN_SPEED;
+            Mesh tm = { pose, 0, 0, 0, 0 };
+            tm.ntris = game_pose(cm, p->walk, p->onGround ? (spd > 1.0f ? 1.0f : spd) : 0.0f, !p->onGround, pose);
+            gfx_draw_mesh(&tm, v3(p->pos.x, p->pos.y + (p->onGround ? fabsf(sinf(p->walk)) * 0.04f * (spd > 1.0f ? 1.0f : spd) : 0.0f), p->pos.z), p->yaw);
+        } else gfx_draw_mesh(cm, p->pos, p->yaw);
     } else {
         float sy = sinf(p->yaw), cy = cosf(p->yaw);               /* avant = (sy, -cy), droite = (cy, sy) */
         float sw = sinf(p->walk), bob = p->onGround ? fabsf(sw) * 0.05f : 0.0f;
