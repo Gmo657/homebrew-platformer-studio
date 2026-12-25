@@ -68,6 +68,25 @@ int main(void) {
     for (int i = 0; i < 240; i++) { game_update(&g2, &fw, 1 / 60.0f); if (g2.p.pos.z < zmin) zmin = g2.p.pos.z; }
     CHECK(zmin < -6.0f, "on passe la porte ouverte");
 
+    /* 5. saut mural : glissade le long du mur puis impulsion vers l'exterieur */
+    static const char *L3 = "name wall\nstart 0 0 0\nbox 0 -0.5 0 20 1 20 5DB04A\nbox 0 6 -3 8 12 1 888888\n";
+    static SceneData sc3; static Game g3;
+    CHECK(scene_parse(L3, (int)strlen(L3), &sc3), "scene_parse 3");
+    game_init(&g3, &sc3);
+    g3.p.pos = v3(0, 8, -2.05f); g3.p.vel = v3(0, 0, 0); g3.p.onGround = false;
+    Input push = none(); push.ly = 1.0f;
+    float vmin = 0;
+    for (int i = 0; i < 40; i++) { game_update(&g3, &push, 1 / 60.0f); if (i > 4 && g3.p.vel.y < vmin) vmin = g3.p.vel.y; }
+    CHECK(g3.p.wallT > 0, "contact mural detecte");
+    CHECK(vmin > -3.3f, "glissade limitee le long du mur");
+    Input jp = push; jp.jump = true; jp.jumpPressed = true;
+    game_update(&g3, &jp, 1 / 60.0f);
+    CHECK(g3.p.vel.z > 4.0f && g3.p.vel.y > 8.0f, "saut mural : repousse du mur et monte");
+    game_init(&g3, &sc3);
+    g3.p.pos = v3(0, 8, 3); g3.p.onGround = false;
+    { Input z = none(); game_update(&g3, &z, 1 / 60.0f); }
+    CHECK(g3.p.wallT <= 0, "pas de contact mural loin du mur");
+
     if (!fails) puts("OK : logique des objets");
     return fails ? 1 : 0;
 }

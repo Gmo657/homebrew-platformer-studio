@@ -54,6 +54,7 @@
 ---
 
 ## 🆕 Nouveautés
+- **Saut mural** : en l'air contre un mur, on glisse lentement le long de la paroi, et A fait rebondir loin du mur (puis on retrouve le double saut). Aucun nouveau bouton, donc identique sur toutes les consoles. Testé automatiquement.
 
 - **Jusqu'à 64 niveaux** par jeu (au lieu de 16), chacun avec sa propre musique possible. Les anciennes sauvegardes de records sont ignorées (nouveau format).
 - **3DS : écran tactile sans zone noire** : le menu du bas est dessiné hors écran puis copié d'un coup, ce qui supprime la zone noire visible quand on se déplace dans le menu.
