@@ -409,6 +409,10 @@ void game_update(Game *g, const Input *in, float dt) {
 }
 
 /* ---------------------------------------------------------------- ciel et textures (communs à toutes les plateformes) */
+/* Effets décoratifs (ciel, textures) : un seul réglage, identique sur toutes les plateformes, pensé pour rester fluide partout. */
+enum { FX_BANDS = 14, FX_CLOUDS = 5, FX_STARS = 20, FX_BUDGET = 60, FX_TILES = 4 };
+#define FX_DIST 14.0f
+
 static uint32_t mixc(uint32_t a, uint32_t b, float t) {
     if (t < 0) t = 0;
     if (t > 1) t = 1;
@@ -425,15 +429,16 @@ static void disc(int cx, int cy, int r, uint32_t col) {
 static void draw_sky(const Game *g) {
     uint32_t sky = g->sc->sky;
     float lum = (0.3f * ((sky >> 16) & 255) + 0.59f * ((sky >> 8) & 255) + 0.11f * (sky & 255)) / 255.0f;
-    for (int i = 0; i < 24; i++) {                                           /* dégradé : plus profond en haut, brume à l'horizon */
-        float k = (float)i / 23.0f;
+    int nb = FX_BANDS, bh = 240 / nb;
+    for (int i = 0; i < nb; i++) {                                           /* dégradé : plus profond en haut, brume à l'horizon */
+        float k = (float)i / (float)(nb - 1);
         uint32_t c = k < 0.7f ? mixc(sky, 0x1030A0, (0.7f - k) / 0.7f * 0.28f) : mixc(sky, 0xFFFFFF, (k - 0.7f) / 0.3f * 0.35f);
-        gfx_rect(0, i * 10, 400, 10, c);
+        gfx_rect(0, i * bh, 400, i == nb - 1 ? 240 - i * bh : bh, c);
     }
     float yaw = atan2f(g->camTgt.x - g->camEye.x, g->camTgt.z - g->camEye.z);
     const float PXR = 263.0f;                                                /* pixels par radian (champ horizontal ~87°) */
     if (lum < 0.4f) {                                                         /* ciel sombre : étoiles et lune */
-        for (int i = 0; i < 34; i++) {
+        for (int i = 0; i < FX_STARS; i++) {
             float az = (float)(i * 37 % 63) / 63.0f * 2 * PI_F, el = 6.0f + (float)(i * 53 % 29) * 4.5f;
             float dx = angdiff(az - yaw);
             if (dx > -0.85f && dx < 0.85f) gfx_rect(200 + (int)(dx * PXR), (int)el, (i & 3) == 0 ? 2 : 1, (i & 3) == 0 ? 2 : 1, 0xF4F4FF);
@@ -444,7 +449,7 @@ static void draw_sky(const Game *g) {
     }
     float ds = angdiff(0.9f - yaw);
     if (ds > -1.0f && ds < 1.0f) { int sx = 200 + (int)(ds * PXR); disc(sx, 40, 22, mixc(sky, 0xFFF3B0, 0.35f)); disc(sx, 40, 15, 0xFFE46B); disc(sx, 40, 11, 0xFFF6A8); }
-    for (int i = 0; i < 7; i++) {                                             /* nuages qui dérivent lentement */
+    for (int i = 0; i < FX_CLOUDS; i++) {                              /* nuages qui dérivent lentement */
         float az = (float)i * 0.95f + g->t * 0.012f * (1.0f + (float)(i & 1) * 0.6f), dx = angdiff(az - yaw);
         if (dx < -1.0f || dx > 1.0f) continue;
         int x = 200 + (int)(dx * PXR), y = 22 + (i * 37 % 46), w = 22 + (i * 13 % 16);
@@ -456,16 +461,17 @@ static void draw_sky(const Game *g) {
 
 static void draw_decor(const Game *g) {                                      /* motifs sur le dessus des plateformes : damier, planches */
     const SceneData *sc = g->sc;
-    int budget = 110;
+    int budget = FX_BUDGET;
+    float maxd = FX_DIST;
     for (int i = 0; i < sc->nboxes && budget > 0; i++) {
         const SceneBox *b = &sc->boxes[i];
         float ex = fabsf(b->pos.x - g->p.pos.x) - b->size.x * 0.5f, ez = fabsf(b->pos.z - g->p.pos.z) - b->size.z * 0.5f;
         if (ex < 0) ex = 0;
         if (ez < 0) ez = 0;
-        if (ex * ex + ez * ez > 20.0f * 20.0f || b->size.x < 1.5f || b->size.z < 1.5f) continue;
+        if (ex * ex + ez * ez > maxd * maxd || b->size.x < 1.5f || b->size.z < 1.5f) continue;
         int nx = (int)(b->size.x + 0.5f), nz = (int)(b->size.z + 0.5f);
-        if (nx > 8) nx = 8;
-        if (nz > 8) nz = 8;
+        if (nx > FX_TILES) nx = FX_TILES;
+        if (nz > FX_TILES) nz = FX_TILES;
         float tw = b->size.x / nx, td = b->size.z / nz, top = b->pos.y + b->size.y * 0.5f + 0.012f;
         float x0 = b->pos.x - b->size.x * 0.5f, z0 = b->pos.z - b->size.z * 0.5f;
         int r = (b->color >> 16) & 255, gg = (b->color >> 8) & 255, bl = b->color & 255;
