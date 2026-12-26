@@ -54,6 +54,7 @@
 ---
 
 ## 🆕 Nouveautés
+- **Fantôme du meilleur temps** : avec le chronomètre activé, ta meilleure course est enregistrée (20 images par seconde, jusqu'à 150 s) et rejouée sous forme d'un personnage pâle quand tu rejoues le niveau (« FANTOME » en haut à droite). Un fichier `.gho` par niveau est écrit à côté de la sauvegarde (sur la version web, le fantôme dure tant que la page reste ouverte). Il est remplacé à chaque nouveau record.
 - **Qualité réglable** : dans le menu pause (aussi sur l'écran tactile 3DS), « Qualité : basse / moyenne / haute » règle le ciel, les nuages, les étoiles et les textures. « Moyenne » est le réglage universel d'origine ; « basse » allège pour les consoles lentes. Le choix est sauvegardé.
 - **Vies** : réglage « Vies par niveau » dans l'éditeur (0 = illimitées, comme avant). Chaque chute ou coup fait perdre une vie (coeurs rouges en haut à gauche) ; à zéro, écran « PLUS DE VIES » : on recommence le niveau. La démo utilise 5 vies.
 - **Pouvoirs à ramasser** (bouton ⚡ de l'éditeur) : vitesse (8 s), grand saut (10 s), bouclier (absorbe un coup, 20 s) et coeur (+1 vie). Les pouvoirs actifs s'affichent en barres sous les coeurs. Présents dans la démo (niveaux 4, 12, 15, 16).

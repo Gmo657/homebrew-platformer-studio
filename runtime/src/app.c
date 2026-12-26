@@ -180,6 +180,69 @@ static void level_cache(int n) {
     }
 }
 
+/* ---------- Fantôme du meilleur temps ----------
+ * La course est échantillonnée 20 fois par seconde (position 1/64 m en 16 bits, cap en 8 bits) ; la meilleure est
+ * rejouée en fantôme pâle. Sur console / PC elle est enregistrée dans un fichier par niveau (hps_<titre>_gN.gho). */
+#define GH_HZ 20.0f
+#define GH_MAX 3000                                              /* 150 s de course : au-delà, pas de fantôme */
+typedef struct { short x, y, z; signed char yaw; unsigned char pad; } GhostS;
+static GhostS s_rec[GH_MAX], s_best[GH_MAX];
+static int s_nrec, s_nbest, s_bestLevel = -1; static bool s_recOver; static float s_recAcc;
+int app_ghost_samples(int which) { return which ? s_nbest : s_nrec; }
+
+static short gq(float v) { v *= 64.0f; if (v > 32000.0f) v = 32000.0f; if (v < -32000.0f) v = -32000.0f; return (short)(v < 0 ? v - 0.5f : v + 0.5f); }
+static void ghost_reset(void) { s_nrec = 0; s_recOver = false; s_recAcc = 0.0f; }
+static void ghost_record(const Game *g, float dt) {
+    s_recAcc += dt;
+    while (s_recAcc >= 1.0f / GH_HZ) {
+        s_recAcc -= 1.0f / GH_HZ;
+        if (s_nrec >= GH_MAX) { s_recOver = true; return; }
+        GhostS *q = &s_rec[s_nrec++];
+        q->x = gq(g->p.pos.x); q->y = gq(g->p.pos.y); q->z = gq(g->p.pos.z); q->yaw = (signed char)(g->p.yaw / 3.14159265f * 127.0f); q->pad = 0;
+    }
+}
+/* Position du fantôme à t secondes (interpolée) ; false une seconde après la fin de sa course */
+static bool ghost_at(float t, Vec3 *pos, float *yaw) {
+    if (s_nbest < 2 || t < 0.0f) return false;
+    float f = t * GH_HZ; int i = (int)f; float k = f - (float)i;
+    if (i >= s_nbest - 1) { if (t > (float)s_nbest / GH_HZ + 1.0f) return false; i = s_nbest - 2; k = 1.0f; }
+    const GhostS *p = &s_best[i], *q = &s_best[i + 1];
+    *pos = v3(((float)p->x + (float)(q->x - p->x) * k) / 64.0f, ((float)p->y + (float)(q->y - p->y) * k) / 64.0f, ((float)p->z + (float)(q->z - p->z) * k) / 64.0f);
+    *yaw = (float)q->yaw / 127.0f * 3.14159265f;
+    return true;
+}
+#ifdef PS_SAVE_DIR
+static void ghost_path(char *out, int cap, int lvl) {
+    char base[160]; save_path(base, sizeof base);
+    int k = 0; while (base[k + 4] && k < cap - 16) { out[k] = base[k]; k++; }             /* sans « .sav » */
+    out[k++] = '_'; out[k++] = 'g'; if (lvl >= 10) out[k++] = (char)('0' + lvl / 10); out[k++] = (char)('0' + lvl % 10);
+    const char *e = ".gho"; while (*e) out[k++] = *e++;
+    out[k] = 0;
+}
+static void ghost_store(int lvl) {
+    char path[200]; ghost_path(path, sizeof path, lvl);
+    FILE *f = fopen(path, "wb"); if (!f) return;
+    int n = s_nbest; fwrite("GHS1", 1, 4, f); fwrite(&n, sizeof n, 1, f); fwrite(s_best, sizeof(GhostS), (size_t)n, f); fclose(f);
+}
+static void ghost_load(int lvl) {
+    s_nbest = 0; s_bestLevel = lvl;
+    char path[200]; ghost_path(path, sizeof path, lvl);
+    FILE *f = fopen(path, "rb"); if (!f) return;
+    char mg[4]; int n = 0;
+    if (fread(mg, 1, 4, f) == 4 && mg[0] == 'G' && mg[1] == 'H' && mg[2] == 'S' && mg[3] == '1' && fread(&n, sizeof n, 1, f) == 1 && n > 1 && n <= GH_MAX)
+        s_nbest = (int)fread(s_best, sizeof(GhostS), (size_t)n, f);
+    fclose(f);
+}
+#else
+static void ghost_store(int lvl) { (void)lvl; }
+static void ghost_load(int lvl) { if (s_bestLevel != lvl) s_nbest = 0; s_bestLevel = lvl; }       /* web : fantôme gardé tant que la page reste ouverte */
+#endif
+static void ghost_commit(int lvl) {                              /* nouveau record : la course enregistrée devient le fantôme */
+    if (s_recOver || s_nrec < 2) return;
+    memcpy(s_best, s_rec, sizeof(GhostS) * (size_t)s_nrec);
+    s_nbest = s_nrec; s_bestLevel = lvl; ghost_store(lvl);
+}
+
 static void open_level(App *a, int i) {
     const SceneData *s = level_open(i);
     if (!s) return;
@@ -188,6 +251,7 @@ static void open_level(App *a, int i) {
     game_init(&a->game, s);
     a->screen = 2; a->paused = false; a->winSaved = false; a->newRecord = false;
     audio_music_slot(CLIP_LEVEL0 + i);
+    ghost_reset(); ghost_load(i);
 }
 
 static void go_menu(App *a) { a->screen = 1; audio_music_slot(CLIP_TITLE); }
@@ -280,6 +344,7 @@ void app_update(App *a, const Input *in_, float dt) {
         else if (u >= UI_RESUME && u <= UI_MENU && a->paused) { a->pauseSel = u == UI_RESUME ? 0 : u == UI_RESTART ? 1 : u == UI_TIMER ? 2 : u == UI_QUALITY ? 3 : 4; lin.jumpPressed = true; }
     }
     a->t += dt;
+    if (a->screen != 2) game_set_ghost(0, 0, false);
     float h = in->lx + in->rx; if (h > 1) h = 1; if (h < -1) h = -1;
     int hx = edge(h, &a->ax), vy = edge(in->ly, &a->ay);
     bool ok = in->jumpPressed || in->start;
@@ -317,7 +382,7 @@ void app_update(App *a, const Input *in_, float dt) {
             else if (in->click && in->px >= 100 && in->px < 300)
                 for (int i = 0; i < items; i++) if (in->py >= 84 + i * 24 && in->py < 104 + i * 24) { a->pauseSel = i; pick = i; }
             if (pick == 0) a->paused = false;
-            else if (pick == 1) { game_init(g, a->sc); a->paused = false; a->winSaved = false; a->newRecord = false; }
+            else if (pick == 1) { game_init(g, a->sc); a->paused = false; a->winSaved = false; a->newRecord = false; ghost_reset(); }
             else if (pick == 2) { a->timerPref = a->timerOn ? 2 : 1; set_timer(a); if (!a->direct) save_store(a); }     /* bascule du chrono (la pause reste ouverte) */
             else if (pick == 3) { a->quality = (a->quality + 1) % 3; game_set_quality(a->quality); if (!a->direct) save_store(a); }   /* qualité : la pause reste ouverte */
             else if (pick == 4) { a->paused = false; go_menu(a); }
@@ -326,14 +391,19 @@ void app_update(App *a, const Input *in_, float dt) {
         if (in->start && g->state == 0 && !a->direct) { a->paused = true; a->pauseSel = 0; return; }
         if (in->start && g->state == 0 && a->direct) { a->paused = true; a->pauseSel = 0; return; }
         if (g->state == 2) {                                /* plus de vies : recommencer le niveau ou retourner au menu */
-            if (in->start || in->jumpPressed) { game_init(g, a->sc); a->winSaved = false; a->newRecord = false; return; }
+            if (in->start || in->jumpPressed) { game_init(g, a->sc); a->winSaved = false; a->newRecord = false; ghost_reset(); return; }
             if (in->back && !a->direct) { go_menu(a); return; }
         }
         game_update(g, in, dt);
+        if (a->timerOn && !a->direct) {                      /* fantôme : enregistre la course, rejoue la meilleure */
+            if (g->state == 0) ghost_record(g, dt);
+            Vec3 gp; float gy;
+            if (g->state == 0 && ghost_at(g->time, &gp, &gy)) game_set_ghost(&gp, gy, true); else game_set_ghost(0, 0, false);
+        } else game_set_ghost(0, 0, false);
         if (g->state == 1 && !a->winSaved) {                /* victoire : temps, record, progression */
             a->winSaved = true; a->newRecord = false;
             if (!a->direct) {
-                if (a->timerOn && (a->best[a->cur] <= 0.0f || g->time < a->best[a->cur])) { a->best[a->cur] = g->time; a->newRecord = true; }
+                if (a->timerOn && (a->best[a->cur] <= 0.0f || g->time < a->best[a->cur])) { a->best[a->cur] = g->time; a->newRecord = true; ghost_commit(a->cur); }
                 bool had = all_done(a);
                 a->done[a->cur] = true;
                 if (!had && all_done(a)) a->endPending = true;
@@ -602,6 +672,7 @@ static void draw_play_overlay(const App *a) {
     if (a->timerOn) {
         text_draw(GFX_W - 8 - tw + 1, 7, 1, t, 0x203060);
         text_draw(GFX_W - 8 - tw, 6, 1, t, 0xFFFFFF);
+        if (!a->direct && s_nbest > 1 && g->state == 0) text_draw(GFX_W - 8 - text_width("FANTOME", 1), 17, 1, "FANTOME", 0xBFD8F0);
     }
     if (g->state == 1) {
         panel(90, 60, 220, a->timerOn ? 104 : 78);

@@ -71,6 +71,9 @@ void game_skin_colors(int i, uint32_t *legs, uint32_t *body, uint32_t *head, uin
     *legs = k->legs; *body = k->body; *head = k->head; *nose = k->nose;
 }
 
+static bool s_gOn; static Vec3 s_gPos; static float s_gYaw;
+void game_set_ghost(const Vec3 *pos, float yaw, bool on) { s_gOn = on && pos; if (pos) s_gPos = *pos; s_gYaw = yaw; }
+
 static const Mesh *s_cmesh;                                       /* personnage importé choisi (NULL : héros en blocs) */
 void game_set_character(const Mesh *m) { s_cmesh = m; }
 
@@ -731,6 +734,18 @@ void game_draw(Game *g) {
         PART(0.0f, 0.0f, 1.42f, 0.6f, 0.6f, 0.6f, sk->head);        /* tête */
         PART(0.0f, 0.38f, 1.42f, 0.2f, 0.2f, 0.2f, sk->nose);       /* nez */
         #undef PART
+    }
+
+    if (s_gOn) {                                                  /* fantôme : héros pâle qui rejoue le meilleur temps */
+        float sy = sinf(s_gYaw), cy = cosf(s_gYaw), sw = sinf(g->t * 9.0f) * 0.25f;
+        Vec3 P = s_gPos;
+        #define GPART(a_rx, a_fw, a_h, a_sx, a_sy, a_sz, a_col) gfx_draw_box(v3(P.x + cy * (a_rx) + sy * (a_fw), P.y + (a_h), P.z + sy * (a_rx) - cy * (a_fw)), v3(a_sx, a_sy, a_sz), a_col)
+        GPART(-0.2f,  sw, 0.22f, 0.3f, 0.44f, 0.3f, 0x9FB8D8);
+        GPART( 0.2f, -sw, 0.22f, 0.3f, 0.44f, 0.3f, 0x9FB8D8);
+        GPART(0.0f, 0.0f, 0.78f, 0.8f, 0.68f, 0.7f, 0xC8DCF4);
+        GPART(0.0f, 0.0f, 1.42f, 0.6f, 0.6f, 0.6f, 0xEAF4FF);
+        GPART(0.0f, 0.38f, 1.42f, 0.2f, 0.2f, 0.2f, 0x9FB8D8);
+        #undef GPART
     }
 
     /* Particules */
