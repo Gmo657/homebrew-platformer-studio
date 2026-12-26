@@ -4,6 +4,7 @@
 #define PS_TEXT 1
 #include "ps.h"
 
+static char s_wn[8][16]; static unsigned char s_wc[8];
 static char s_title[64], s_sub[100], s_endt[48], s_endx[260];
 static LogoRun s_logo[1400];
 static GameMeta s_meta;
@@ -47,7 +48,7 @@ static void copy_rest(const char *p, const char *e, char *out, int cap) {
 
 bool game_parse(const char *text, int len) {
     s_text = text; s_n = 0; s_cn = 0; s_cloaded = -1; s_title[0] = s_sub[0] = 0;
-    s_meta.title = s_title; s_meta.subtitle = s_sub; s_meta.logoW = s_meta.logoH = 0; s_meta.logo = s_logo; s_meta.nlogo = 0; s_meta.timer = true; s_meta.ordered = true; s_meta.lives = 0;
+    s_meta.title = s_title; s_meta.subtitle = s_sub; s_meta.logoW = s_meta.logoH = 0; s_meta.logo = s_logo; s_meta.nlogo = 0; s_meta.timer = true; s_meta.ordered = true; s_meta.lives = 0; s_meta.nworlds = 0;
     set_str(s_endt, "FELICITATIONS !"); set_str(s_endx, "VOUS AVEZ TERMINE TOUS LES NIVEAUX.|MERCI D'AVOIR JOUE !"); s_meta.endTitle = s_endt; s_meta.endText = s_endx;
     const char *p = text, *end = text + len;
     int cur = -1, ccur = -1;
@@ -73,6 +74,10 @@ bool game_parse(const char *text, int len) {
             if (starts(p, le, "title")) copy_rest(p + 5, le, s_title, sizeof s_title);
             else if (starts(p, le, "subtitle")) copy_rest(p + 8, le, s_sub, sizeof s_sub);
             else if (starts(p, le, "ordered")) { q = p + 7; s_meta.ordered = to_int(&q, le) != 0; }
+            else if (starts(p, le, "world") && s_meta.nworlds < 8) {
+                q = p + 5; int k = s_meta.nworlds++; s_wc[k] = (unsigned char)to_int(&q, le);
+                copy_rest(q, le, s_wn[k], sizeof s_wn[k]); s_meta.wname[k] = s_wn[k]; s_meta.wcount[k] = s_wc[k];
+            }
             else if (starts(p, le, "lives")) { q = p + 5; s_meta.lives = to_int(&q, le); }
             else if (starts(p, le, "endtitle")) copy_rest(p + 8, le, s_endt, sizeof s_endt);
             else if (starts(p, le, "endtext")) copy_rest(p + 7, le, s_endx, sizeof s_endx);

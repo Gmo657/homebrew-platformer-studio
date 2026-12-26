@@ -36,6 +36,7 @@ static inline float ps_shade(Vec3 n) {
 #define PS_MAX_BOOSTS   32
 #define PS_MAX_PORTALS  32
 #define PS_MAX_POWERS   24
+#define PS_MAX_BOSSES   2
 #define PS_MAX_KEYS     16
 #define PS_MAX_DOORS    16
 #define PS_MAX_HAZARDS  128
@@ -46,6 +47,7 @@ static inline float ps_shade(Vec3 n) {
 typedef struct { Vec3 pos, size; uint32_t color; } SceneBox;      /* pos = centre */
 typedef struct { Vec3 pos; float a; int link; } SceneThing;        /* a = cap en degrés (tapis), link = numéro de paire (portail) */
 typedef struct { Vec3 pos; } ScenePoint;                          /* pièce : centre ; ressort, checkpoint : pieds */
+typedef struct { Vec3 pos, range; int hp; } SceneBoss;              /* boss : pos = pieds (centre de l'arène), range = demi-arène, hp = points de vie */
 typedef struct { Vec3 pos, range; } SceneEnemy;                   /* pos = pieds, range = amplitude de patrouille */
 typedef struct { Vec3 pos, size, range; float speed; uint32_t color; } SceneMover;   /* plateforme mobile */
 typedef struct { float v[9]; uint32_t color; } MeshTri;           /* 3 sommets xyz, pieds en y=0, face avant vers -Z */
@@ -73,6 +75,9 @@ typedef struct {
     const ScenePoint *keys;     int nkeys;         /* clés : toutes ramassées -> les portes s'ouvrent */
     const SceneBox *doors;      int ndoors;
     const SceneThing *powers;   int npowers;       /* pouvoirs à ramasser : link = 1 vitesse, 2 grand saut, 3 bouclier, 4 coeur (+1 vie) */
+    const SceneBoss *bosses;    int nbosses;       /* boss : l'arrivée reste inactive tant qu'un boss est vivant */
+    int bonusGems;              /* > 0 : niveau bonus, débloqué avec ce nombre de gemmes */
+    const char *intro, *outro;  /* textes avant / après le niveau (lignes séparées par '|') */
     const Mesh *character;      /* NULL = joueur en blocs */
     float camDist, camPitch, camFov;   /* distance, inclinaison (degrés), champ de vision (degrés) */
     bool camAuto;                      /* recentrage automatique derrière le joueur */
@@ -89,6 +94,7 @@ typedef struct {
     bool ordered;                                                    /* niveaux à faire dans l'ordre (le suivant se débloque) */
     const char *endTitle, *endText;                                  /* écran de fin ; endText : lignes séparées par '|' */
     int lives;                                                       /* vies par niveau (0 = illimitées) */
+    int nworlds; const char *wname[8]; unsigned char wcount[8];      /* mondes : groupes de niveaux consécutifs */
 } GameMeta;
 
 const GameMeta  *game_meta(void);
@@ -156,6 +162,7 @@ typedef struct {
 } Player;
 
 typedef struct { Vec3 pos; bool alive; } EnemyState;
+typedef struct { Vec3 pos; float vy, hit, t, hopT; int hp; bool alive; } BossState;
 #define PS_MAX_PARTS 40
 typedef struct { Vec3 pos, vel; float life, max, size; uint32_t color; } Particle;     /* petit cube d'effet */
 
@@ -174,6 +181,8 @@ typedef struct {
     bool keyGot[PS_MAX_KEYS]; int keys;
     bool doorsOpened;
     bool powerGot[PS_MAX_POWERS];
+    BossState boss[PS_MAX_BOSSES];
+    bool bossLeft;
     float tSpeed, tJump, tShield;   /* durées restantes des pouvoirs (s) */
     int lives;                  /* vies restantes (0 = illimitées) */
     Vec3 mpos[PS_MAX_MOVERS];   /* position courante des plateformes mobiles */
@@ -250,7 +259,7 @@ typedef struct { short x, y, w, h; int id; const char *label; } UiBtn;
 #define UI_H 240
 
 typedef struct {
-    int screen;                  /* 0 titre, 1 menu des niveaux, 2 jeu, 3 crédits, 4 fin du jeu */
+    int screen;                  /* 0 titre, 1 menu des niveaux, 2 jeu, 3 crédits, 4 fin du jeu, 5 histoire */
     int quality;                 /* qualité des effets (0..2) */
     int skin;                    /* personnage choisi (game_skin_*) */
     bool endPending;             /* le dernier niveau vient d'être terminé : afficher la fin */
@@ -267,6 +276,7 @@ typedef struct {
     float ax, ay;                /* axes précédents (fronts du menu) */
     const SceneData *sc;
     Game game;
+    int storyLv; bool storyOut;  /* écran 5 : texte avant / après le niveau storyLv */
 } App;
 
 void app_init(App *a, int startLevel);          /* startLevel < 0 : écran titre */

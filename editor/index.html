@@ -46,6 +46,7 @@
   </div>
   <div class="pg"><span class="grp">Dangers</span>
     <button data-add="enemy" title="Ennemi qui patrouille"><i>👾</i>Ennemi</button>
+    <button data-add="boss" title="Boss de fin de monde : à écraser plusieurs fois, l'arrivée s'ouvre après sa défaite"><i>👹</i>Boss</button>
     <button data-add="hazard" title="Zone dangereuse"><i>🔥</i>Danger</button>
   </div>
   <div class="pg"><span class="grp">Repères</span>
@@ -67,6 +68,14 @@
     <label>Chronomètre et records <input type="checkbox" id="gTimer" checked></label>
     <label>Vies par niveau (0 = illimitées) <input type="number" id="gLives" min="0" max="9" value="0" style="width:50px"></label>
     <label>Niveaux dans l'ordre (verrouillés) <input type="checkbox" id="gOrdered" checked></label>
+    <h3>🌍 Mondes et histoire</h3>
+    <label>Mondes (1 ligne = « NOM, nombre de niveaux »)<textarea id="gWorlds" rows="3" maxlength="200" placeholder="PRAIRIE, 4&#10;GROTTE, 4"></textarea></label>
+    <small class="help">Les niveaux sont répartis dans l'ordre. Le menu affiche « MONDE 1 - NOM ». Laisser vide = pas de mondes.</small>
+    <b id="liTitle">Niveau 1</b>
+    <label>Niveau bonus : gemmes requises (0 = niveau normal) <input type="number" id="liBonus" min="0" max="64" value="0" style="width:50px"></label>
+    <label>Texte avant le niveau<textarea id="liIntro" rows="3" maxlength="200" placeholder="Vide = aucun texte"></textarea></label>
+    <label>Texte après le niveau<textarea id="liOutro" rows="3" maxlength="200" placeholder="Vide = aucun texte"></textarea></label>
+    <small class="help">Une gemme = un niveau terminé avec toutes les pièces. Les textes (majuscules, sans accents) apparaissent sur un écran « histoire ». Un niveau bonus ne bloque pas la suite.</small>
     <h3>🏁 Écran de fin</h3>
     <label>Titre <input id="gEndTitle" maxlength="40" placeholder="FELICITATIONS !"></label>
     <label>Message (1 ligne = 1 ligne à l'écran)<textarea id="gEndText" rows="4" maxlength="300" placeholder="Vous avez termine tous les niveaux.&#10;Merci d'avoir joue !"></textarea></label>

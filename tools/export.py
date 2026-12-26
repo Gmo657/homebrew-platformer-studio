@@ -13,7 +13,7 @@ MAX_CLIP_SAMPLES = 1 << 28       # plus de limite pratique : durée libre
 WARN_TOTAL_SAMPLES = 12000000    # ~24 Mo de sons : au-delà, risque de manquer de mémoire sur console (simple avertissement)
 LOGO_MAX_RUNS = 1400
 CLIP_LEVEL0 = 9
-LIMITS = {"key": 16, "door": 16, "power": 24, "crumble": 32, "boost": 32, "portal": 32, "coin": 256, "enemy": 64, "mover": 64, "spring": 64, "hazard": 128, "box": 2048, "checkpoint": 64}
+LIMITS = {"key": 16, "door": 16, "power": 24, "boss": 2, "crumble": 32, "boost": 32, "portal": 32, "coin": 256, "enemy": 64, "mover": 64, "spring": 64, "hazard": 128, "box": 2048, "checkpoint": 64}
 
 
 def color(s, default=0x909090):
@@ -238,6 +238,8 @@ def level_text(sc, tris=None):
             out.append("crumble %s %s %06X" % (n(pos), n(o.get("size", [3, 0.6, 3])), color(o.get("color"), 0xC89B5A)))
         elif t == "boost":
             out.append("boost %s %g" % (n(pos), float(o.get("yaw", 0))))
+        elif t == "boss":
+            out.append("boss %s %s %d" % (n(pos), n(o.get("range", [6, 0, 6])), max(1, min(9, int(o.get("hp", 3))))))
         elif t == "power":
             out.append("power %s %d" % (n(pos), max(1, min(4, int(o.get("kind", 1))))))
         elif t == "portal":
@@ -248,6 +250,12 @@ def level_text(sc, tris=None):
             out.append("%s %s" % (t, n(pos)))
     for pts, col in tris or []:
         out.append("tri %s %06X" % (" ".join("%g" % x for x in pts), col))
+    if sc.get("_bonus"):
+        out.append("bonus %d" % sc["_bonus"])
+    if sc.get("_intro"):
+        out.append("intro " + sc["_intro"])
+    if sc.get("_outro"):
+        out.append("outro " + sc["_outro"])
     return "\n".join(out) + "\n"
 
 
@@ -260,7 +268,7 @@ def gen_level(L, sc, pdir, P):
     cps, movers, springs, hazards = by("checkpoint"), by("mover"), by("spring"), by("hazard")
     crumbles, boosts, portals = by("crumble"), by("boost"), by("portal")
     keys, doors = by("key"), by("door")
-    powers = by("power")
+    powers, bosses = by("power"), by("boss")
 
     if not starts:
         warnings.append("Aucun point de départ : utilisation de (0, 2, 0).")
@@ -276,7 +284,7 @@ def gen_level(L, sc, pdir, P):
             warnings.append("Limite dépassée pour « %s » (%d max) : l'excédent est ignoré." % (t, LIMITS[t]))
     if doors and not keys:
         warnings.append("Il y a des portes mais aucune clé : les portes resteront fermées.")
-    for t, lst in (("key", keys), ("door", doors), ("power", powers)):
+    for t, lst in (("key", keys), ("door", doors), ("power", powers), ("boss", bosses)):
         if len(lst) > LIMITS[t]:
             warnings.append("Limite dépassée pour « %s » (%d max) : l'excédent est ignoré." % (t, LIMITS[t]))
     links = {}
@@ -305,6 +313,7 @@ def gen_level(L, sc, pdir, P):
     arr("SceneThing", "boosts", boosts[:32], lambda b: "{ %s, %s, 0 }" % (v(b.get("pos")), f(b.get("yaw", 0))), "{ {0,0,0}, 0, 0 }")
     arr("SceneThing", "portals", portals[:32], lambda b: "{ %s, 0, %d }" % (v(b.get("pos")), int(b.get("link", 1))), "{ {0,0,0}, 0, 0 }")
     arr("SceneThing", "powers", powers[:24], lambda b: "{ %s, 0, %d }" % (v(b.get("pos")), max(1, min(4, int(b.get("kind", 1))))), "{ {0,0,0}, 0, 0 }")
+    arr("SceneBoss", "bosses", bosses[:2], lambda b: "{ %s, %s, %d }" % (v(b.get("pos")), v(b.get("range"), (6, 0, 6)), max(1, min(9, int(b.get("hp", 3))))), "{ {0,0,0}, {0,0,0}, 0 }")
     arr("ScenePoint", "coins", coins[:256], lambda c: "{ %s }" % v(c.get("pos")), "{ {0,0,0} }")
     arr("ScenePoint", "springs", springs[:64], lambda c: "{ %s }" % v(c.get("pos")), "{ {0,0,0} }")
     arr("ScenePoint", "checkpoints", cps[:64], lambda c: "{ %s }" % v(c.get("pos")), "{ {0,0,0} }")
@@ -330,6 +339,8 @@ def gen_level(L, sc, pdir, P):
     L.append("  .keys = " + P + "keys, .nkeys = %d," % len(keys[:16]))
     L.append("  .doors = " + P + "doors, .ndoors = %d," % len(doors[:16]))
     L.append("  .powers = " + P + "powers, .npowers = %d," % len(powers[:24]))
+    L.append("  .bosses = " + P + "bosses, .nbosses = %d, .bonusGems = %d," % (len(bosses[:2]), int(sc.get("_bonus", 0))))
+    L.append('  .intro = "%s", .outro = "%s",' % (sc.get("_intro", ""), sc.get("_outro", "")))
     L.append("  .crumbles = " + P + "crumbles, .ncrumbles = %d," % len(crumbles[:32]))
     L.append("  .boosts = " + P + "boosts, .nboosts = %d," % len(boosts[:32]))
     L.append("  .portals = " + P + "portals, .nportals = %d," % len(portals[:32]))
@@ -413,6 +424,17 @@ def load_characters(pdir, game):
     return out
 
 
+def clean_story(t):
+    """Texte d'histoire : lignes séparées par « | » (les retours à la ligne de l'éditeur deviennent des « | »)."""
+    return fold(str(t or "").replace("\r", "").replace("\n", "|"), 190)
+
+
+def apply_info(sc, game, fn):
+    """Réglages de niveau de game.json (bonus, textes) -> champs lus par level_text / gen_level."""
+    inf = game.get("info", {}).get(fn, {})
+    sc["_bonus"], sc["_intro"], sc["_outro"] = inf.get("bonus", 0), inf.get("intro", ""), inf.get("outro", "")
+
+
 def load_game(pdir):
     """game.json (titre, logo, niveaux, sons) ; valeurs par défaut si absent."""
     g = {}
@@ -423,6 +445,10 @@ def load_game(pdir):
     levels = [x for x in g.get("levels", []) if re.fullmatch(r"[A-Za-z0-9_-]+\.json", str(x))] or ["scene.json"]
     chars = clean_characters(g.get("characters"), pdir, levels)
     return {"title": g.get("title", ""), "subtitle": g.get("subtitle", ""), "timer": bool(g.get("timer", True)), "ordered": bool(g.get("ordered", True)), "lives": max(0, min(9, int(g.get("lives", 0) or 0))),
+            "worlds": [{"name": fold(w.get("name"), 15).upper() or "MONDE", "count": max(1, min(64, int(w.get("count", 1) or 1)))}
+                       for w in (g.get("worlds") or [])[:8] if isinstance(w, dict)],
+            "info": {str(k): {"bonus": max(0, min(64, int(v.get("bonus", 0) or 0))), "intro": clean_story(v.get("intro")), "outro": clean_story(v.get("outro"))}
+                     for k, v in (g.get("info") or {}).items() if isinstance(v, dict)},
             "endtitle": fold(g.get("endtitle") or "FELICITATIONS !", 40), "endtext": fold(str(g.get("endtext") or "VOUS AVEZ TERMINE TOUS LES NIVEAUX.|MERCI D'AVOIR JOUE !").replace("\r", "").replace("\n", "|"), 250), "levels": levels[:MAX_LEVELS], "characters": chars,
             "logo": g.get("logo") or None, "audio": g.get("audio") or {}}
 
@@ -473,7 +499,8 @@ def read_clips(pdir, game, warnings):
 
 def game_text(game, level_texts, chars=()):
     out = ["title " + fold(game["title"] or "JEU", 40), "subtitle " + fold(game["subtitle"], 80), "timer %d" % (1 if game["timer"] else 0),
-           "ordered %d" % (1 if game["ordered"] else 0), "lives %d" % game["lives"], "endtitle " + game["endtitle"], "endtext " + game["endtext"]]
+           "ordered %d" % (1 if game["ordered"] else 0), "lives %d" % game["lives"],
+           *["world %d %s" % (w["count"], w["name"]) for w in game["worlds"]], "endtitle " + game["endtitle"], "endtext " + game["endtext"]]
     lg = game["logo"]
     if lg and lg.get("runs"):
         out.append("logo %d %d" % (int(lg["w"]), int(lg["h"])))
@@ -499,6 +526,7 @@ def build_game_text(pdir):
         if i == 0:
             first = dict(sc.get("meta") or {}, name=sc.get("name"))
         sc["name"] = fold(sc.get("name") or ("Niveau %d" % (i + 1)), 28) or ("Niveau %d" % (i + 1))
+        apply_info(sc, game, fn)
         texts.append(level_text(sc))
     if not game["title"]:
         game["title"] = first.get("title") or first.get("name") or "Mon jeu"
@@ -519,6 +547,7 @@ def export(scene_path, out_path):
         if i == 0:
             first_meta = dict(sc.get("meta") or {}, name=sc.get("name"))
         sc["name"] = fold(sc.get("name") or ("Niveau %d" % (i + 1)), 28) or ("Niveau %d" % (i + 1))
+        apply_info(sc, game, fn)
         w, tris = gen_level(L, sc, pdir, "L%d_" % i)
         warnings += ["Niveau %d : %s" % (i + 1, x) for x in w]
         texts.append(level_text(sc))
@@ -534,10 +563,11 @@ def export(scene_path, out_path):
         for x, y, w, c in lg["runs"][:LOGO_MAX_RUNS]:
             L.append("  { %d, %d, %d, 0x%06X }," % (int(x), int(y), int(w), color(c)))
         L.append("};")
-    L.append('static const GameMeta meta = { "%s", "%s", %d, %d, %s, %d, %s, %s, "%s", "%s", %d };' % (
+    L.append('static const GameMeta meta = { "%s", "%s", %d, %d, %s, %d, %s, %s, "%s", "%s", %d, %d, { %s }, { %s } };' % (
         fold(game["title"] or "JEU", 40), fold(game["subtitle"], 80), int(lg["w"]) if lg else 0, int(lg["h"]) if lg else 0,
         "logo_runs" if lg else "0", len(lg["runs"][:LOGO_MAX_RUNS]) if lg else 0, "true" if game["timer"] else "false",
-        "true" if game["ordered"] else "false", game["endtitle"], game["endtext"], game["lives"]))
+        "true" if game["ordered"] else "false", game["endtitle"], game["endtext"], game["lives"], len(game["worlds"]),
+        ", ".join('"%s"' % w["name"] for w in game["worlds"]) or "0", ", ".join(str(w["count"]) for w in game["worlds"]) or "0"))
     chs = load_characters(pdir, game)
     for i, c in enumerate(chs):
         L.append("static const MeshTri char%d_tris[] = {" % i)

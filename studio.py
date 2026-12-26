@@ -109,13 +109,15 @@ def game_info(name):
                 sc = json.load(f)
         except OSError:
             sc = {}
-        levels.append({"file": fn, "name": sc.get("name") or fn, "sky": sc.get("sky", "#7EC8F0"), "objects": len(sc.get("objects", []))})
+        inf = g["info"].get(fn, {})
+        levels.append({"file": fn, "name": sc.get("name") or fn, "sky": sc.get("sky", "#7EC8F0"), "objects": len(sc.get("objects", [])),
+                       "bonus": inf.get("bonus", 0), "intro": inf.get("intro", "").replace("|", "\n"), "outro": inf.get("outro", "").replace("|", "\n")})
     audio = {}
     for k, m in g["audio"].items():
         pp = os.path.join(pdir, "audio", "%s.pcm" % k)
         if str(k).isdigit() and os.path.isfile(pp):
             audio[k] = {"rate": int(m.get("rate", 32000)), "name": clean_text(m.get("name", "son"), 40), "n": os.path.getsize(pp) // 2}
-    return {"title": g["title"], "subtitle": g["subtitle"], "timer": g["timer"], "characters": chars_info(name), "ordered": g.get("ordered", True), "lives": g.get("lives", 0), "endtitle": g.get("endtitle", ""), "endtext": g.get("endtext", ""), "logo": g["logo"], "levels": levels, "audio": audio}
+    return {"title": g["title"], "subtitle": g["subtitle"], "timer": g["timer"], "characters": chars_info(name), "ordered": g.get("ordered", True), "lives": g.get("lives", 0), "worlds": g["worlds"], "endtitle": g.get("endtitle", ""), "endtext": g.get("endtext", ""), "logo": g["logo"], "levels": levels, "audio": audio}
 
 
 def set_game_fields(name, d):
@@ -133,6 +135,33 @@ def set_game_fields(name, d):
             pass
     if "ordered" in d:
         g["ordered"] = bool(d["ordered"])
+    if "worlds" in d:                      # [{name, count}] : les niveaux sont répartis dans l'ordre
+        ws = []
+        for w in list(d["worlds"] or [])[:8]:
+            try:
+                ws.append({"name": clean_text(w.get("name"), 15).upper() or "MONDE", "count": max(1, min(64, int(w.get("count", 1))))})
+            except (TypeError, ValueError, AttributeError):
+                pass
+        if ws:
+            g["worlds"] = ws
+        else:
+            g.pop("worlds", None)
+    if "level_info" in d:                  # réglages d'un niveau : gemmes pour le débloquer (bonus), texte avant / après
+        li = d["level_info"]
+        fn = str(li.get("file", ""))
+        if fn in level_files(name):
+            try:
+                bonus = max(0, min(64, int(li.get("bonus", 0) or 0)))
+            except (TypeError, ValueError):
+                bonus = 0
+            rec = {"bonus": bonus,
+                   "intro": "|".join(clean_text(x, 60) for x in str(li.get("intro", "")).split("\n")[:8]).strip("|")[:190],
+                   "outro": "|".join(clean_text(x, 60) for x in str(li.get("outro", "")).split("\n")[:8]).strip("|")[:190]}
+            info = g.setdefault("info", {})
+            if bonus or rec["intro"] or rec["outro"]:
+                info[fn] = rec
+            else:
+                info.pop(fn, None)
     if "endtitle" in d:
         g["endtitle"] = clean_text(d["endtitle"], 40)
     if "endtext" in d:
@@ -183,6 +212,7 @@ def level_delete(name, idx):
         except OSError:
             pass
     g["levels"] = files
+    g.get("info", {}).pop(fn, None)
     # les sons de niveau suivent leur niveau
     pdir = os.path.join(project_dir(name), "audio")
     aud = g.get("audio", {})
