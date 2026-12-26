@@ -19,6 +19,17 @@ static u32 dlUsed;
 static Mtx view;
 static float aspect = 4.0f / 3.0f;
 static bool firstFrame = true;
+static Mtx44 proj3d;
+static bool mode2d;      /* vrai tant que la projection orthographique (gfx_rect) est active */
+
+/* gfx_rect (ciel, étoiles, HUD) charge une projection orthographique sans test de profondeur : avant tout dessin 3D qui
+ * suit (fond du ciel dessiné avant le niveau), on remet la projection en perspective et le tampon de profondeur. */
+static void set_3d(void) {
+    if (!mode2d) return;
+    mode2d = false;
+    GX_LoadProjectionMtx(proj3d, GX_PERSPECTIVE);
+    GX_SetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
+}
 
 static const struct { float n[3]; float c[4][3]; } FACE[6] = {
     { { 1, 0, 0 }, { { 1,-1,-1 }, { 1, 1,-1 }, { 1, 1, 1 }, { 1,-1, 1 } } },
@@ -115,9 +126,9 @@ void gfx_begin(uint32_t sky, Vec3 eye, Vec3 target, float fovDeg) {
     GX_SetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
     GX_SetColorUpdate(GX_TRUE);
 
-    Mtx44 proj;
-    guPerspective(proj, fovDeg, aspect, 0.15f, 90.0f);
-    GX_LoadProjectionMtx(proj, GX_PERSPECTIVE);
+    guPerspective(proj3d, fovDeg, aspect, 0.15f, 90.0f);
+    GX_LoadProjectionMtx(proj3d, GX_PERSPECTIVE);
+    mode2d = false;
     guVector cam = { eye.x, eye.y, eye.z }, up = { 0, 1, 0 }, look = { target.x, target.y, target.z };
     guLookAt(view, &cam, &up, &look);
     GX_LoadPosMtxImm(view, GX_PNMTX0);
@@ -125,11 +136,13 @@ void gfx_begin(uint32_t sky, Vec3 eye, Vec3 target, float fovDeg) {
 
 void gfx_draw_static(void) {
     if (!dlUsed) return;
+    set_3d();
     GX_LoadPosMtxImm(view, GX_PNMTX0);
     GX_CallDispList(dl, dlUsed);
 }
 
 void gfx_draw_box(Vec3 c, Vec3 s, uint32_t color) {
+    set_3d();
     GX_LoadPosMtxImm(view, GX_PNMTX0);
     GX_Begin(GX_QUADS, GX_VTXFMT0, 24);
     emit_box(c, v3mul(s, 0.5f), color);
@@ -139,6 +152,7 @@ void gfx_draw_box(Vec3 c, Vec3 s, uint32_t color) {
 void gfx_draw_mesh(const Mesh *m, Vec3 pos, float yaw) {
     int n = m->ntris < PS_MAX_TRIS ? m->ntris : PS_MAX_TRIS;
     if (!n) return;
+    set_3d();
     /* position de l'oeil = colonne de la matrice de vue inverse ; on le recalcule depuis la vue */
     Mtx inv; guMtxInverse(view, inv);
     Vec3 eye = v3(inv[0][3], inv[1][3], inv[2][3]);
@@ -164,6 +178,7 @@ void gfx_draw_mesh(const Mesh *m, Vec3 pos, float yaw) {
 
 void gfx_rect(int x, int y, int w, int h, uint32_t color) {
     Mtx44 o; Mtx id;
+    mode2d = true;
     guOrtho(o, 0, GFX_H, 0, GFX_W, 0, 1);
     GX_LoadProjectionMtx(o, GX_ORTHOGRAPHIC);
     guMtxIdentity(id);
@@ -179,6 +194,7 @@ void gfx_rect(int x, int y, int w, int h, uint32_t color) {
 }
 
 void gfx_end(void) {
+    mode2d = false;
     GX_SetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
     GX_SetColorUpdate(GX_TRUE);
     GX_CopyDisp(xfb[fb], GX_TRUE);
