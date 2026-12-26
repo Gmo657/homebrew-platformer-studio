@@ -134,6 +134,29 @@ int main(void) {
     { Input z = none(); for (int i = 0; i < 3; i++) game_update(&g5, &z, 1 / 60.0f); }
     CHECK(g5.state == 1, "arrivee ouverte apres le boss");
 
+    /* 8. deux joueurs : deux heros independants, vies / pouvoirs / camera partages */
+    static const char *L6 = "name duo\nstart 0 0 0\nbox 0 -0.5 0 60 1 60 5DB04A\ncoin 8 0.8 0\ngoal 12 0 0\n";
+    static SceneData sc6; static Game g6;
+    CHECK(scene_parse(L6, (int)strlen(L6), &sc6), "scene_parse 6");
+    sc6.camAuto = false; game_set_players(2); game_init(&g6, &sc6);
+    CHECK(g6.two && g6.p2.pos.x > g6.p.pos.x + 0.5f, "le joueur 2 apparait a cote du joueur 1");
+    { Input a1 = none(), a2 = none(); a2.lx = 1.0f;
+      for (int i = 0; i < 40; i++) game_update2(&g6, &a1, &a2, 1 / 60.0f);
+      CHECK(fabsf(g6.p.pos.x) < 0.05f && g6.p2.pos.x > 3.0f, "le joueur 2 bouge seul, le joueur 1 reste immobile");
+      for (int i = 0; i < 60 && g6.coins == 0; i++) game_update2(&g6, &a1, &a2, 1 / 60.0f);
+      CHECK(g6.coins == 1, "le joueur 2 ramasse les pieces");
+      CHECK(g6.camTgt.x > g6.p.pos.x + 0.5f, "la camera vise le milieu des deux heros");
+      g6.p2.pos = v3(50, 0, 0);
+      game_update2(&g6, &a1, &a2, 1 / 60.0f);
+      CHECK(fabsf(g6.p2.pos.x - g6.p.pos.x) < 3.0f, "un joueur trop loin rejoint l'autre");
+      g6.p2.pos = v3(12, 0, 0); g6.p2.vel = v3(0, 0, 0); a2.lx = 0;
+      for (int i = 0; i < 5; i++) game_update2(&g6, &a1, &a2, 1 / 60.0f);
+      CHECK(g6.state == 1, "l'arrivee compte pour l'equipe");
+    }
+    game_set_players(1);
+    game_init(&g6, &sc6);
+    CHECK(!g6.two, "retour a un seul joueur");
+
     if (!fails) puts("OK : logique des objets");
     return fails ? 1 : 0;
 }

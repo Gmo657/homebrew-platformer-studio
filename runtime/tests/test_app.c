@@ -73,6 +73,19 @@ int main(void) {
         open_sel(&a, &in);
         CHECK(a.screen == 2 && a.cur == b, "bonus ouvert avec assez de gemmes");
     }
+    /* 2 joueurs : le choix n'existe que si la plateforme a deux manettes ; haut / bas sur l'ecran titre */
+    app_init(&a, -1);
+    in.ly = -1.0f; app_update(&a, &in, 1 / 60.0f); in.ly = 0; app_update(&a, &in, 1 / 60.0f);
+    CHECK(a.players != 2, "pas de choix 2 joueurs sans deuxieme manette");
+    app_set_multi(true);
+    in.ly = -1.0f; app_update(&a, &in, 1 / 60.0f); in.ly = 0; app_update(&a, &in, 1 / 60.0f);
+    CHECK(a.players == 2, "haut / bas : 2 joueurs");
+    a.screen = 1; a.sel = 1; a.done[0] = true; open_sel(&a, &in);
+    CHECK(a.screen == 2 && a.game.two, "le niveau demarre a deux");
+    a.game.state = 1; a.game.time = 3.0f; app_update(&a, &in, 1 / 60.0f);
+    CHECK(!a.newRecord, "pas de record en mode 2 joueurs");
+    app_set_multi(false);
+
     if (!fails) puts("OK : niveaux ordonnes, personnages, fin");
     return fails ? 1 : 0;
 }
