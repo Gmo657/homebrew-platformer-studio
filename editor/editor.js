@@ -24,6 +24,7 @@ const DEFAULTS = {
   boost: () => ({ type: "boost", pos: [0, 0, 0], yaw: 0 }),
   portal: () => ({ type: "portal", pos: [0, 0, 0], link: 1 }),
   power: () => ({ type: "power", pos: [0, 1, 0], kind: 1 }),
+  boss:  () => ({ type: "boss", pos: [0, 0, 0], range: [6, 0, 6], hp: 3 }),
 };
 
 // Boîte visuelle d'un objet : centre, taille, couleur (mêmes dimensions que le jeu)
@@ -44,6 +45,7 @@ function boxOf(o) {
     case "boost": return { c: [x, y + 0.06, z], s: [1.2, 0.12, 1.2], col: "#18C8E8" };
     case "portal": return { c: [x, y + 0.06, z], s: [1.4, 0.12, 1.4], col: ["#B050FF", "#30D0FF", "#FF60B0", "#80FF60"][((o.link || 1) - 1) & 3] };
     case "power": return { c: [x, y + 0.4, z], s: [0.5, 0.5, 0.5], col: ["#30E0FF", "#40E070", "#4080FF", "#FF4060"][((o.kind || 1) - 1) & 3] };
+    case "boss":  return { c: [x, y + 1, z], s: [2, 2, 2], col: "#8A2A9A" };
     case "spring": return { c: [x, y + 0.15, z], s: [0.9, 0.3, 0.9], col: "#FF8A20" };
   }
 }
@@ -315,7 +317,7 @@ function duplicate() {
 function remove() { if (sel < 0) return; pushUndo(); scene.objects.splice(sel, 1); select(-1); draw(); }
 function select(i) { sel = i; refreshInspector(); draw(); }
 
-const LABELS = { box: "Plateforme", coin: "Pièce", enemy: "Ennemi", start: "Départ", goal: "Arrivée", checkpoint: "Checkpoint", mover: "Plateforme mobile", spring: "Ressort", hazard: "Danger", crumble: "Plateforme fragile", key: "Clé", door: "Porte", boost: "Tapis d'accélération", portal: "Portail", power: "Pouvoir" };
+const LABELS = { box: "Plateforme", coin: "Pièce", enemy: "Ennemi", start: "Départ", goal: "Arrivée", checkpoint: "Checkpoint", mover: "Plateforme mobile", spring: "Ressort", hazard: "Danger", crumble: "Plateforme fragile", key: "Clé", door: "Porte", boost: "Tapis d'accélération", portal: "Portail", power: "Pouvoir", boss: "Boss" };
 function numRow(label, arr, key) {
   return `<div class="row"><span>${label}</span>` + [0, 1, 2].map((i) =>
     `<input type="number" step="0.5" data-k="${key}" data-i="${i}" value="${arr[i]}" style="width:56px">`).join("") + "</div>";
@@ -331,6 +333,7 @@ function refreshInspector() {
   el.innerHTML = `<b>${LABELS[o.type]}</b>` + numRow("Pos.", o.pos, "pos") +
     (["box", "mover", "hazard", "crumble", "door"].includes(o.type) ? numRow("Taille", o.size, "size") + `<label>Couleur <input type="color" id="col" value="${o.color}"></label>` : "") +
     (o.type === "enemy" ? numRow("Patr.", o.range, "range") : "") +
+    (o.type === "boss" ? numRow("Arène ±", o.range, "range") + `<label>Points de vie <input type="number" step="1" min="1" max="9" id="bhp" value="${o.hp ?? 3}"></label><small>Le boss se bat en sautant dessus (comme un ennemi). L'arrivée du niveau ne s'active qu'une fois le boss vaincu. 2 boss maximum par niveau.</small>` : "") +
     (o.type === "boost" ? `<label>Cap (°) <input type="number" step="15" id="yaw" value="${o.yaw ?? 0}"></label><small>0° = vers -Z (« devant » au départ)</small>` : "") +
     (o.type === "portal" ? `<label>Paire n° <input type="number" step="1" min="1" id="lnk" value="${o.link ?? 1}"></label><small>Deux portails avec le même numéro sont reliés.</small>` : "") +
     (o.type === "power" ? `<label>Type <select id="pwk">${["Vitesse (8 s)", "Grand saut (10 s)", "Bouclier (20 s)", "Coeur (+1 vie)"].map((t, i) => `<option value="${i + 1}"${(o.kind ?? 1) === i + 1 ? " selected" : ""}>${t}</option>`).join("")}</select></label><small>Le coeur ne sert que si « Vies par niveau » est supérieur à 0.</small>` : "") +
@@ -344,6 +347,7 @@ function refreshInspector() {
   const yw = $("#yaw"); if (yw) { yw.addEventListener("focus", pushUndo); yw.addEventListener("input", () => { const v = parseFloat(yw.value); if (!isNaN(v)) { o.yaw = v; draw(); } }); }
   const lk = $("#lnk"); if (lk) { lk.addEventListener("focus", pushUndo); lk.addEventListener("input", () => { const v = parseInt(lk.value, 10); if (!isNaN(v) && v > 0) { o.link = v; draw(); } }); }
   const pk = $("#pwk"); if (pk) { pk.addEventListener("focus", pushUndo); pk.addEventListener("change", () => { o.kind = parseInt(pk.value, 10); draw(); }); }
+  const bh = $("#bhp"); if (bh) { bh.addEventListener("focus", pushUndo); bh.addEventListener("input", () => { const v = parseInt(bh.value, 10); if (!isNaN(v)) { o.hp = Math.max(1, Math.min(9, v)); draw(); } }); }
   const sp = $("#spd"); if (sp) { sp.addEventListener("focus", pushUndo); sp.addEventListener("input", () => { const v = parseFloat(sp.value); if (!isNaN(v)) { o.speed = v; draw(); } }); }
 }
 
@@ -573,7 +577,25 @@ async function loadGame() {
   if (curLevel >= gameInfo.levels.length) curLevel = 0;
   $("#gTitle").value = gameInfo.title || ""; $("#gSub").value = gameInfo.subtitle || ""; $("#gTimer").checked = gameInfo.timer !== false;
   $("#gOrdered").checked = gameInfo.ordered !== false; $("#gLives").value = gameInfo.lives || 0; $("#gEndTitle").value = gameInfo.endtitle || ""; $("#gEndText").value = (gameInfo.endtext || "").replace(/\|/g, "\n");
+  $("#gWorlds").value = (gameInfo.worlds || []).map((w) => `${w.name}, ${w.count}`).join("\n");
+  fillLevelInfo();
   renderChars(); renderTiles(); drawLogo(); renderSounds();
+}
+function fillLevelInfo() {
+  const lv = gameInfo.levels[curLevel] || {};
+  $("#liTitle").textContent = "Niveau " + (curLevel + 1);
+  $("#liBonus").value = lv.bonus || 0; $("#liIntro").value = lv.intro || ""; $("#liOutro").value = lv.outro || "";
+}
+function saveLevelInfo() {
+  const lv = gameInfo.levels[curLevel]; if (!lv) return;
+  lv.bonus = parseInt($("#liBonus").value, 10) || 0; lv.intro = $("#liIntro").value; lv.outro = $("#liOutro").value;
+  api("game", { level_info: { file: lv.file, bonus: lv.bonus, intro: lv.intro, outro: lv.outro } }).then(() => { renderTiles(); });
+}
+function saveWorlds() {
+  const ws = $("#gWorlds").value.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+    const m = l.match(/^(.*?)[,;:\s]+(\d+)$/); return m ? { name: m[1].trim() || "MONDE", count: parseInt(m[2], 10) } : { name: l, count: 4 };
+  });
+  api("game", { worlds: ws }).then(() => loadGame());
 }
 function renderTiles() {
   const box = $("#tiles"); box.innerHTML = "";
@@ -581,7 +603,7 @@ function renderTiles() {
     const b = document.createElement("button");
     b.className = "tile" + (i === curLevel ? " on" : "");
     b.style.background = `linear-gradient(${lv.sky || "#7EC8F0"} 60%, #3FA34D 60%)`;
-    b.innerHTML = `<span>${i + 1}</span><small></small>`; b.querySelector("small").textContent = lv.name;
+    b.innerHTML = `<span>${i + 1}${lv.bonus ? " ⭐" : ""}</span><small></small>`; b.querySelector("small").textContent = lv.name;
     b.onclick = () => switchLevel(i);
     box.appendChild(b);
   });
@@ -684,6 +706,8 @@ function bindGame() {
   $("#gTimer").addEventListener("change", () => api("game", { timer: $("#gTimer").checked }));
   $("#gLives").addEventListener("change", () => api("game", { lives: $("#gLives").value }));
   $("#gOrdered").addEventListener("change", () => api("game", { ordered: $("#gOrdered").checked }));
+  $("#gWorlds").addEventListener("change", saveWorlds);
+  for (const id of ["#liBonus", "#liIntro", "#liOutro"]) $(id).addEventListener("change", saveLevelInfo);
   $("#gEndTitle").addEventListener("change", () => api("game", { endtitle: $("#gEndTitle").value }));
   $("#gEndText").addEventListener("change", () => api("game", { endtext: $("#gEndText").value }));
   $("#logoFile").addEventListener("change", (e) => e.target.files[0] && importLogo(e.target.files[0]));

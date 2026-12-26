@@ -42,7 +42,7 @@ for m in skin9 play; do
 done
 
 echo "== écran tactile (boutons touchables sur chaque écran)"
-for m in title menu pause win credits play; do PS_UI=/tmp/ui_$m.ppm ./ps_host 3 /tmp/x.ppm 0 "" $m >/dev/null || fail "écran tactile ($m)"; done
+for m in title menu pause win credits play story; do PS_UI=/tmp/ui_$m.ppm ./ps_host 3 /tmp/x.ppm 0 "" $m >/dev/null || fail "écran tactile ($m)"; done
 
 echo "== rendu identique : données compilées / game.txt"
 for m in play title menu menu1 pause credits; do
@@ -57,7 +57,7 @@ echo "== sauvegarde : le record est relu après redémarrage"
 rm -f "$SAVE"*.sav
 ./ps_host 2 /tmp/w.ppm 0 "" win >/dev/null
 ls "$SAVE"*.sav >/dev/null 2>&1 || fail "fichier de sauvegarde non créé"
-./ps_host 2 /tmp/m.ppm 0 "" menu | grep -q "niveaux=16" || fail "menu"
+./ps_host 2 /tmp/m.ppm 0 "" menu | grep -q "niveaux=17" || fail "menu"
 
 cd "$ROOT"
 echo "== audio µ-law (clip compact = clip PCM)"

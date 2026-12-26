@@ -192,6 +192,7 @@ void game_init(Game *g, const SceneData *sc) {
         g->en[i].pos = sc->enemies[i].pos;
         g->en[i].alive = true;
     }
+    for (int i = 0; i < sc->nbosses && i < PS_MAX_BOSSES; i++) { g->boss[i].pos = sc->bosses[i].pos; g->boss[i].hp = sc->bosses[i].hp; g->boss[i].alive = true; g->boss[i].t = (float)i; }
     for (int i = 0; i < n_movers(g); i++) g->mpos[i] = mover_pos(sc, i, 0);
     g->camPitch = sc->camPitch * DEG2RAD;
     g->camDist = sc->camDist;
@@ -499,8 +500,38 @@ void game_update(Game *g, const Input *in, float dt) {
         }
     }
 
+    /* Boss : poursuit le joueur dans son arène et saute ; trois écrasements (par défaut) l'abattent */
+    bool bossAlive = false;
+    for (int i = 0; i < sc->nbosses && i < PS_MAX_BOSSES; i++) {
+        BossState *b = &g->boss[i]; const SceneBoss *sb = &sc->bosses[i];
+        if (!b->alive) continue;
+        bossAlive = true;
+        b->t += dt; if (b->hit > 0) b->hit -= dt;
+        float rx = sb->range.x > 0.5f ? sb->range.x : 6.0f, rz = sb->range.z > 0.5f ? sb->range.z : 6.0f;
+        float spd = 1.6f + (float)(sb->hp - b->hp) * 0.8f;
+        float dx = p->pos.x - b->pos.x, dz = p->pos.z - b->pos.z, dl = sqrtf(dx * dx + dz * dz);
+        if (dl > 0.3f && b->hit <= 0.3f) { b->pos.x += dx / dl * spd * dt; b->pos.z += dz / dl * spd * dt; }
+        if (b->pos.x < sb->pos.x - rx) b->pos.x = sb->pos.x - rx;
+        if (b->pos.x > sb->pos.x + rx) b->pos.x = sb->pos.x + rx;
+        if (b->pos.z < sb->pos.z - rz) b->pos.z = sb->pos.z - rz;
+        if (b->pos.z > sb->pos.z + rz) b->pos.z = sb->pos.z + rz;
+        b->vy += GRAVITY * dt; b->pos.y += b->vy * dt;                        /* petits bonds réguliers : impossible de l'attendre sans bouger */
+        if (b->pos.y <= sb->pos.y) { b->pos.y = sb->pos.y; b->vy = 0; b->hopT += dt; if (b->hopT > 2.4f) { b->hopT = 0; b->vy = 8.0f; } }
+        SceneBox bb = { v3(b->pos.x, b->pos.y + 1.0f, b->pos.z), v3(2.0f, 2.0f, 2.0f), 0 };
+        if (overlap_box(p->pos, &bb)) {
+            if (p->vel.y < 0 && p->pos.y > b->pos.y + 1.5f) {
+                if (b->hit <= 0.0f) {
+                    b->hp--; b->hit = 1.0f; burst(g, v3(b->pos.x, b->pos.y + 2.0f, b->pos.z), 14, 0xFFE060, 4.5f, 4.5f); audio_play(SFX_STOMP);
+                    if (b->hp <= 0) { b->alive = false; burst(g, v3(b->pos.x, b->pos.y + 1.0f, b->pos.z), 40, 0xD060FF, 7.0f, 7.0f); audio_play(SFX_WIN); }
+                }
+                p->vel.y = 11.5f; p->airJumps = 1; p->cutOk = false; p->onGround = false;
+            } else if (b->hit <= 0.0f) hurt(g, false);
+        }
+    }
+    g->bossLeft = bossAlive;
+
     /* Arrivée */
-    if (sc->hasGoal) {
+    if (sc->hasGoal && !bossAlive) {
         float gx = p->pos.x - sc->goal.x, gz = p->pos.z - sc->goal.z, gy = p->pos.y - sc->goal.y;
         if (gx * gx + gz * gz < 1.4f * 1.4f && gy > -1.0f && gy < 3.5f) { g->state = 1; g->stateT = 0; audio_play(SFX_WIN); }
     }
@@ -616,6 +647,22 @@ void game_draw(Game *g) {
     for (int i = 0; i < n_movers(g); i++)
         gfx_draw_box(g->mpos[i], sc->movers[i].size, sc->movers[i].color);
 
+    for (int i = 0; i < sc->nbosses && i < PS_MAX_BOSSES; i++) {      /* boss : gros cube à pointes et yeux, clignote blanc quand il est touché */
+        const BossState *b = &g->boss[i];
+        if (!b->alive) continue;
+        bool fl = b->hit > 0 && ((int)(b->t * 14.0f) & 1);
+        uint32_t body = fl ? 0xFFFFFF : 0x8A2A9A, dark = fl ? 0xFFE0E0 : 0x5A1A6A;
+        Vec3 c = v3(b->pos.x, b->pos.y + 1.0f, b->pos.z);
+        float sy = sinf(g->t * 2.0f) * 0.05f;
+        gfx_draw_box(v3(c.x, c.y + sy, c.z), v3(2.0f, 2.0f, 2.0f), body);
+        gfx_draw_box(v3(c.x, c.y + 1.1f, c.z), v3(1.6f, 0.2f, 1.6f), dark);
+        for (int k = -1; k <= 1; k += 2) gfx_draw_box(v3(c.x + (float)k * 0.65f, c.y + 1.35f, c.z), v3(0.3f, 0.5f, 0.3f), 0xFFD21E);        /* pointes */
+        float ex = g->p.pos.x - c.x, ez = g->p.pos.z - c.z, el = sqrtf(ex * ex + ez * ez) + 0.001f; ex /= el; ez /= el;       /* yeux tournés vers le joueur */
+        for (int k = -1; k <= 1; k += 2) {
+            gfx_draw_box(v3(c.x + ex * 1.02f - ez * 0.45f * (float)k, c.y + 0.35f, c.z + ez * 1.02f + ex * 0.45f * (float)k), v3(0.4f, 0.4f, 0.4f), 0xFFFFFF);
+            gfx_draw_box(v3(c.x + ex * 1.1f - ez * 0.45f * (float)k, c.y + 0.35f, c.z + ez * 1.1f + ex * 0.45f * (float)k), v3(0.2f, 0.2f, 0.2f), 0x101010);
+        }
+    }
     for (int i = 0; i < sc->npowers && i < PS_MAX_POWERS; i++) {      /* pouvoirs : cube coloré qui tourne et flotte */
         if (g->powerGot[i]) continue;
         static const uint32_t pc[5] = { 0xFFFFFF, 0x30E0FF, 0x40E070, 0x4080FF, 0xFF4060 };
@@ -761,6 +808,13 @@ void game_draw(Game *g) {
         gfx_rect(6 + i * 8, 6, 6, 6, g->coinGot[i] ? 0xFFD21E : 0x50501E);
     for (int i = 0; i < sc->nkeys && i < PS_MAX_KEYS; i++)           /* clés : pastilles bleues sous les pièces */
         gfx_rect(6 + i * 10, 16, 8, 6, g->keyGot[i] ? 0xFFE070 : 0x30406A);
+    for (int i = 0; i < sc->nbosses && i < PS_MAX_BOSSES; i++) {          /* barre de vie du boss, en haut au centre */
+        const BossState *b = &g->boss[i];
+        if (!b->alive) continue;
+        int w = 12 * sc->bosses[i].hp;
+        gfx_rect(200 - w / 2 - 2, 6 + i * 12, w + 4, 10, 0x101820);
+        for (int k = 0; k < b->hp; k++) gfx_rect(200 - w / 2 + k * 12 + 1, 8 + i * 12, 10, 6, 0xE03070);
+    }
     if (s_lives0 > 0)                                                  /* vies : coeurs rouges */
         for (int i = 0; i < g->lives && i < 9; i++) { gfx_rect(6 + i * 11, 26, 9, 8, 0x601020); gfx_rect(7 + i * 11, 27, 7, 6, 0xFF4060); gfx_rect(9 + i * 11, 28, 2, 2, 0xFFB0C0); }
     { float tt[3] = { g->tSpeed, g->tJump, g->tShield }; uint32_t tc[3] = { 0x30E0FF, 0x40E070, 0x4080FF }; int row = 0;       /* pouvoirs actifs : barres qui se vident */

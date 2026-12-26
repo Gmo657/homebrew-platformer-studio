@@ -167,6 +167,8 @@ static void text_center(int y, int scale, const char *s, uint32_t color, uint32_
 
 static uint32_t t_sky[PS_MAX_LEVELS];
 static char t_name[PS_MAX_LEVELS][30];
+static int t_bonus[PS_MAX_LEVELS];                         /* gemmes nécessaires (0 = niveau normal) */
+static char t_intro[PS_MAX_LEVELS][200], t_outro[PS_MAX_LEVELS][200];
 static int last_px = -2, last_py = -2;
 
 static void level_cache(int n) {
@@ -177,6 +179,13 @@ static void level_cache(int n) {
         int k = 0;
         while (nm[k] && k < 29) { t_name[i][k] = nm[k]; k++; }
         t_name[i][k] = 0;
+        t_bonus[i] = s ? s->bonusGems : 0;
+        const char *tx[2] = { s ? s->intro : 0, s ? s->outro : 0 };
+        for (int w = 0; w < 2; w++) {
+            char *d = w ? t_outro[i] : t_intro[i]; int j = 0;
+            while (tx[w] && tx[w][j] && j < 199) { d[j] = tx[w][j]; j++; }
+            d[j] = 0;
+        }
     }
 }
 
@@ -243,7 +252,7 @@ static void ghost_commit(int lvl) {                              /* nouveau reco
     s_nbest = s_nrec; s_bestLevel = lvl; ghost_store(lvl);
 }
 
-static void open_level(App *a, int i) {
+static void start_level(App *a, int i) {
     const SceneData *s = level_open(i);
     if (!s) return;
     a->sc = s; a->cur = i;
@@ -254,14 +263,31 @@ static void open_level(App *a, int i) {
     ghost_reset(); ghost_load(i);
 }
 
+static void open_level(App *a, int i) {               /* texte d'introduction éventuel avant le niveau */
+    if (!a->direct && t_intro[i][0]) { a->screen = 5; a->storyLv = i; a->storyOut = false; return; }
+    start_level(a, i);
+}
 static void go_menu(App *a) { a->screen = 1; audio_music_slot(CLIP_TITLE); }
 
 /* Niveaux dans l'ordre : le niveau i s'ouvre quand le précédent est terminé */
+static int gems_owned(const App *a) { int n = 0; for (int i = 0; i < a->nlev; i++) n += a->full[i] ? 1 : 0; return n; }
 static bool unlocked(const App *a, int i) {
     const GameMeta *m = game_meta();
-    return a->direct || !m || !m->ordered || i <= 0 || a->done[i - 1];
+    if (a->direct) return true;
+    if (t_bonus[i] > 0) return gems_owned(a) >= t_bonus[i];      /* niveau bonus : à débloquer avec des gemmes */
+    if (!m || !m->ordered) return true;
+    for (int j = i - 1; j >= 0; j--) if (t_bonus[j] <= 0) return a->done[j];       /* précédent niveau normal */
+    return true;
 }
-static bool all_done(const App *a) { for (int i = 0; i < a->nlev; i++) if (!a->done[i]) return false; return a->nlev > 0; }
+static bool all_done(const App *a) { int n = 0; for (int i = 0; i < a->nlev; i++) if (t_bonus[i] <= 0) { if (!a->done[i]) return false; n++; } return n > 0; }
+/* monde d'un niveau (les niveaux sont répartis dans l'ordre selon game.json) : -1 si aucun */
+static int world_of(int lv) {
+    const GameMeta *m = game_meta();
+    if (!m || m->nworlds <= 0) return -1;
+    int acc = 0;
+    for (int w = 0; w < m->nworlds; w++) { acc += m->wcount[w]; if (lv < acc) return w; }
+    return m->nworlds - 1;
+}
 static int n_skins(void) { return game_skin_count() + game_char_count(); }
 static const char *skin_name(int s) { return s < game_skin_count() ? game_skin_name(s) : game_char_name(s - game_skin_count()); }
 static void apply_skin(const App *a) {                  /* héros en blocs (couleurs) ou personnage importé (squelette automatique) */
@@ -275,10 +301,14 @@ static void skin_step(App *a, int d) {
     save_store(a);
 }
 /* retour après une victoire : l'écran de fin s'affiche une seule fois, quand le dernier niveau est terminé */
-static void after_win(App *a) {
+static void after_win_menu(App *a) {
     a->sel = a->cur + 1 < a->nlev ? a->cur + 1 : a->cur;
     if (a->endPending) { a->endPending = false; a->screen = 4; audio_music_slot(CLIP_TITLE); }
     else go_menu(a);
+}
+static void after_win(App *a) {
+    if (!a->direct && t_outro[a->cur][0]) { a->screen = 5; a->storyLv = a->cur; a->storyOut = true; return; }
+    after_win_menu(a);
 }
 
 /* Chrono : réglage du créateur (game.json) sauf si le joueur a choisi dans le menu pause */
@@ -351,6 +381,8 @@ void app_update(App *a, const Input *in_, float dt) {
 
     if (a->screen == 3 || a->screen == 4) {                 /* crédits, fin : n'importe quelle validation revient au titre */
         if (ok || in->back || in->click || in->reset) a->screen = 0;
+    } else if (a->screen == 5) {                            /* histoire : texte avant / après le niveau */
+        if (ok || in->back || in->click) { if (a->storyOut) after_win_menu(a); else start_level(a, a->storyLv); }
     } else if (a->screen == 0) {
         if (in->reset || (in->click && in->py >= 205)) a->screen = 3;
         else if (hx) skin_step(a, hx);                       /* gauche / droite : choix du personnage */
@@ -612,8 +644,21 @@ static void draw_credits(const App *a) {
     text_center(204, 1, "LICENCE MIT - B: RETOUR", 0xBBD0FF, 0xFFFFFFFF);
 }
 
+/* titre du menu : "MONDE k - NOM" quand le jeu définit des mondes */
+static void menu_title(const App *a, char *o, int cap) {
+    o[0] = 0;
+    int w = world_of(a->sel); const GameMeta *m = game_meta();
+    if (w < 0) { cat(o, cap, "CHOISIR UN NIVEAU"); return; }
+    char nn[4]; nn[0] = (char)('1' + w); nn[1] = 0;
+    cat(o, cap, "MONDE "); cat(o, cap, nn); cat(o, cap, " - "); cat(o, cap, m->wname[w]);
+}
+static void num_str(char *o, int v) { int q = 0; if (v >= 100) o[q++] = (char)('0' + v / 100 % 10); if (v >= 10) o[q++] = (char)('0' + v / 10 % 10); o[q++] = (char)('0' + v % 10); o[q] = 0; }
+static void draw_star(void (*r)(int, int, int, int, uint32_t), int x, int y, int u) {      /* petite étoile (niveau bonus) */
+    r(x + 2 * u, y, u, 5 * u, 0xFFD21E); r(x, y + 2 * u, 5 * u, u, 0xFFD21E); r(x + u, y + u, 3 * u, 3 * u, 0xFFD21E); r(x + 2 * u, y + 2 * u, u, u, 0xFFF2A0);
+}
+
 static void draw_menu(const App *a) {
-    text_center(8, 2, "CHOISIR UN NIVEAU", 0xFFFFFF, 0x203060);
+    { char mt[40]; menu_title(a, mt, sizeof mt); text_center(8, 2, mt, 0xFFFFFF, 0x203060); }
     char buf[48]; int k = 0;
     const char *pre = "NIVEAU ";
     while (*pre) buf[k++] = *pre++;
@@ -640,13 +685,20 @@ static void draw_menu(const App *a) {
             char bt[16]; fmt_time(bt, a->best[i]);
             text_draw(x + (TW - text_width(bt, 1)) / 2, y + TH - 11, 1, bt, 0xFFFFFF);
         }
+        if (t_bonus[i] > 0) draw_star(gfx_rect, x + TW / 2 - 18, y + TH - 12, 1);
         if (a->full[i]) { gfx_rect(x + 5, y + 5, 12, 12, 0x004A60); gfx_rect(x + 6, y + 6, 10, 10, 0x3FE0F0); gfx_rect(x + 9, y + 9, 4, 4, 0xE0FFFF); }       /* gemme : toutes les pièces */
         if (a->done[i]) { gfx_rect(x + TW - 17, y + 5, 12, 12, 0x805A00); gfx_rect(x + TW - 16, y + 6, 10, 10, 0xFFD21E); gfx_rect(x + TW - 13, y + 9, 4, 4, 0xFFF2A0); }
         if (!unlocked(a, i)) { gfx_rect(x + 2, y + 2, TW - 4, TH - 4, 0x3A4256); draw_lock(gfx_rect, x + (TW - 14) / 2, y + (TH - 16) / 2, 1); }
     }
     if (!unlocked(a, a->sel)) {
-        char msg[48]; msg[0] = 0; cat(msg, sizeof msg, "TERMINEZ D'ABORD LE NIVEAU ");
-        char nn[4]; int q = 0; if (a->sel >= 10) nn[q++] = (char)('0' + a->sel / 10); nn[q++] = (char)('0' + a->sel % 10); nn[q] = 0; cat(msg, sizeof msg, nn);
+        char msg[48]; msg[0] = 0; char nn[8];
+        if (t_bonus[a->sel] > 0) {
+            cat(msg, sizeof msg, "BONUS : "); num_str(nn, t_bonus[a->sel]); cat(msg, sizeof msg, nn);
+            cat(msg, sizeof msg, " GEMMES (VOUS : "); num_str(nn, gems_owned(a)); cat(msg, sizeof msg, nn); cat(msg, sizeof msg, ")");
+        } else {
+            int pj = a->sel - 1; while (pj > 0 && t_bonus[pj] > 0) pj--;
+            cat(msg, sizeof msg, "TERMINEZ D'ABORD LE NIVEAU "); num_str(nn, pj + 1); cat(msg, sizeof msg, nn);
+        }
         text_center(216, 1, msg, 0xFFE24A, 0x402000);
     }
     char foot[32]; int f = 0;
@@ -656,6 +708,32 @@ static void draw_menu(const App *a) {
     foot[f++] = (char)('0' + a->nlev / 10 % 10); foot[f++] = (char)('0' + a->nlev % 10); foot[f] = 0;
     text_draw(8, 230, 1, foot, 0xFFFFFF);
     text_draw(GFX_W - 8 - text_width("A: JOUER  B: RETOUR", 1), 230, 1, "A: JOUER  B: RETOUR", 0xFFFFFF);
+}
+
+/* ---------- Histoire : texte avant / après un niveau ('|' = retour à la ligne) ---------- */
+static int wrap_text(const char *s, int maxc, char out[][40], int maxl) {
+    int n = 0, k = 0;
+    while (*s && n < maxl) {
+        if (*s == '|') { out[n][k] = 0; n++; k = 0; s++; continue; }
+        const char *e = s; int wl = 0; while (e[wl] && e[wl] != ' ' && e[wl] != '|') wl++;
+        if (k > 0 && k + 1 + wl > maxc) { out[n][k] = 0; n++; k = 0; if (n >= maxl) break; }
+        if (k > 0) out[n][k++] = ' ';
+        for (int i = 0; i < wl && k < 39; i++) out[n][k++] = s[i];
+        s += wl; while (*s == ' ') s++;
+    }
+    if (n < maxl && k > 0) { out[n][k] = 0; n++; }
+    return n;
+}
+static void draw_story(const App *a) {
+    const char *tx = a->storyOut ? t_outro[a->storyLv] : t_intro[a->storyLv];
+    char ttl[48]; ttl[0] = 0; char nn[8];
+    cat(ttl, sizeof ttl, "NIVEAU "); num_str(nn, a->storyLv + 1); cat(ttl, sizeof ttl, nn);
+    panel(20, 18, GFX_W - 40, 204);
+    text_center(30, 2, ttl, 0xFFE24A, 0x402000);
+    text_center(52, 1, t_name[a->storyLv], 0xBBD0FF, 0xFFFFFFFF);
+    char ln[9][40]; int n = wrap_text(tx, 28, ln, 9);
+    int y = 82; for (int i = 0; i < n; i++) { text_center(y, 2, ln[i], 0xFFFFFF, 0x203060); y += 16; }
+    text_center(200, 1, "A: CONTINUER", 0xBBD0FF, 0xFFFFFFFF);
 }
 
 /* Surcouche du jeu : chrono, écran de victoire, menu pause */
@@ -718,7 +796,7 @@ int app_ui_buttons(const App *a, UiBtn *o, int max) {
     #define B(X, Y, W, H, ID, LAB) do { if (n < max) { o[n].x = X; o[n].y = Y; o[n].w = W; o[n].h = H; o[n].id = ID; o[n].label = LAB; n++; } } while (0)
     if (a->screen == 0) { B(50, 66, 220, 52, UI_PLAY, "JOUER"); B(50, 124, 220, 38, UI_CREDITS, "CREDITS"); B(30, 178, 60, 44, UI_SKINPREV, "<"); B(230, 178, 60, 44, UI_SKINNEXT, ">"); }
     else if (a->screen == 3) B(50, 170, 220, 48, UI_BACK, "RETOUR");
-    else if (a->screen == 4) B(50, 170, 220, 48, UI_BACK, "CONTINUER");
+    else if (a->screen == 4 || a->screen == 5) B(50, 170, 220, 48, UI_BACK, "CONTINUER");
     else if (a->screen == 1) {
         int start = a->nlev > 16 ? (a->sel / 16) * 16 : 0, cnt = a->nlev - start; if (cnt > 16) cnt = 16;      /* pages de 16 niveaux */
         int cols = ui_cols(cnt), w = (UI_W - 16 - (cols - 1) * 8) / cols;
@@ -747,7 +825,7 @@ int app_ui_hit(const App *a, int x, int y) {
 
 unsigned app_ui_signature(const App *a) {
     unsigned s = (unsigned)a->screen * 3u + (a->paused ? 1u : 0u);
-    s = s * 31u + (unsigned)a->sel * 7u + (unsigned)a->pauseSel + (a->timerOn ? 101u : 0u) + (unsigned)a->quality * 17u + (unsigned)a->nlev + (unsigned)a->skin * 13u;
+    s = s * 31u + (unsigned)a->sel * 7u + (unsigned)a->pauseSel + (a->timerOn ? 101u : 0u) + (unsigned)a->quality * 17u + (unsigned)a->nlev + (unsigned)a->skin * 13u + (unsigned)a->storyLv * 19u + (a->storyOut ? 211u : 0u);
     for (int i = 0; i < a->nlev; i++) s = s * 33u + (a->done[i] ? 1u : 0u) + (a->full[i] ? 2u : 0u) + (unsigned)(a->best[i] * 10.0f);
     if (a->screen == 2) s = s * 31u + (unsigned)a->game.coins * 5u + (unsigned)a->game.state * 11u + (a->timerOn && !a->paused ? (unsigned)(a->game.time * 10.0f) : 0u);
     return s;
@@ -760,7 +838,12 @@ void app_ui_draw(const App *a, void (*rect)(int, int, int, int, uint32_t)) {
     UiBtn b[24]; int n = app_ui_buttons(a, b, 24);
     const GameMeta *m = game_meta();
     char buf[48];
-    if (a->screen == 0 || a->screen == 3 || a->screen == 4) {
+    if (a->screen == 5) {
+        char ttl[32]; ttl[0] = 0; char nn[8]; cat(ttl, sizeof ttl, "NIVEAU "); num_str(nn, a->storyLv + 1); cat(ttl, sizeof ttl, nn);
+        text_draw((UI_W - text_width(ttl, 2)) / 2, 40, 2, ttl, 0xFFE24A);
+        text_draw((UI_W - text_width(t_name[a->storyLv], 1)) / 2, 66, 1, t_name[a->storyLv], 0xBBD0FF);
+        text_draw((UI_W - text_width(a->storyOut ? "BRAVO !" : "PREPAREZ-VOUS !", 2)) / 2, 100, 2, a->storyOut ? "BRAVO !" : "PREPAREZ-VOUS !", 0xFFFFFF);
+    } else if (a->screen == 0 || a->screen == 3 || a->screen == 4) {
         const char *t = (a->screen == 4 && m && m->endTitle && m->endTitle[0]) ? m->endTitle : (m && m->title && m->title[0]) ? m->title : "JEU";
         int sc = 2; while (sc > 1 && text_width(t, sc) > 300) sc--;
         text_draw((UI_W - text_width(t, sc)) / 2, 22, sc, t, 0xFFE24A);
@@ -781,7 +864,7 @@ void app_ui_draw(const App *a, void (*rect)(int, int, int, int, uint32_t)) {
             text_draw((UI_W - text_width("LICENCE MIT", 1)) / 2, 144, 1, "LICENCE MIT", 0xBBD0FF);
         }
     } else if (a->screen == 1) {
-        text_draw((UI_W - text_width("CHOISIR UN NIVEAU", 2)) / 2, 8, 2, "CHOISIR UN NIVEAU", 0xFFFFFF);
+        { char mt[40]; menu_title(a, mt, sizeof mt); text_draw((UI_W - text_width(mt, 2)) / 2, 8, 2, mt, 0xFFFFFF); }
         if (a->nlev > 16) {
             char pg[16]; int q = 0, pgn = a->sel / 16 + 1, pgt = (a->nlev + 15) / 16;
             if (pgn >= 10) pg[q++] = (char)('0' + pgn / 10);
@@ -830,6 +913,7 @@ void app_ui_draw(const App *a, void (*rect)(int, int, int, int, uint32_t)) {
             text_draw(u->x + (u->w - text_width(num, 2)) / 2, u->y + 6, 2, num, 0xFFFFFF);
             if (a->timerOn && a->best[lv] > 0) { char bt[16]; fmt_time(bt, a->best[lv]); text_draw(u->x + (u->w - text_width(bt, 1)) / 2, u->y + u->h - 12, 1, bt, 0xFFFFFF); }
             if (a->done[lv]) { rect(u->x + u->w - 14, u->y + 5, 9, 9, 0x805A00); rect(u->x + u->w - 13, u->y + 6, 7, 7, 0xFFD21E); }
+            if (t_bonus[lv] > 0) draw_star(rect, u->x + u->w / 2 - 12, u->y + u->h - 11, 1);
             if (a->full[lv]) { rect(u->x + 5, u->y + 5, 9, 9, 0x004A60); rect(u->x + 6, u->y + 6, 7, 7, 0x3FE0F0); }
         } else if (u->label) {
             int sc = u->h >= 48 ? 2 : 1; if (u->h >= 40 && u->h < 48) sc = 2;
@@ -852,6 +936,7 @@ void app_render(App *a) {
     if (a->screen == 0) draw_title_screen(a);
     else if (a->screen == 3) draw_credits(a);
     else if (a->screen == 4) draw_ending(a);
+    else if (a->screen == 5) draw_story(a);
     else draw_menu(a);
     gfx_end();
 }

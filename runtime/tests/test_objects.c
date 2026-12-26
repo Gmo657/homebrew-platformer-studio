@@ -115,6 +115,25 @@ int main(void) {
     CHECK(g4.state == 2, "plus de vies : game over");
     game_set_lives(0);
 
+    /* 7. boss : l'arrivee ne s'ouvre qu'apres deux ecrasements */
+    static const char *L5 = "name boss\nstart 0 0 8\nbox 0 -0.5 0 40 1 40 5DB04A\nboss 0 0 -6 6 0 6 2\ngoal 0 0 -14\nbonus 3\nintro BONJOUR|LA SUITE\n";
+    static SceneData sc5; static Game g5;
+    CHECK(scene_parse(L5, (int)strlen(L5), &sc5), "scene_parse 5");
+    CHECK(sc5.nbosses == 1 && sc5.bosses[0].hp == 2 && sc5.bonusGems == 3 && sc5.intro && sc5.intro[0] == 'B', "boss, bonus et intro lus");
+    game_init(&g5, &sc5);
+    CHECK(g5.boss[0].alive && g5.boss[0].hp == 2 && g5.bossLeft == 0, "boss vivant au depart");
+    g5.p.pos = v3(0, 0, -14); g5.p.vel = v3(0, 0, 0);
+    { Input z = none(); for (int i = 0; i < 5; i++) game_update(&g5, &z, 1 / 60.0f); }
+    CHECK(g5.state == 0, "arrivee fermee tant que le boss vit");
+    for (int k = 0; k < 2; k++) {
+        g5.boss[0].hit = 0; g5.p.pos = v3(g5.boss[0].pos.x, g5.boss[0].pos.y + 1.9f, g5.boss[0].pos.z); g5.p.vel = v3(0, -6, 0); g5.p.onGround = false;
+        { Input z = none(); game_update(&g5, &z, 1 / 60.0f); }
+    }
+    CHECK(!g5.boss[0].alive && g5.state == 0, "boss vaincu par deux ecrasements");
+    g5.p.pos = v3(0, 0, -14); g5.p.vel = v3(0, 0, 0);
+    { Input z = none(); for (int i = 0; i < 3; i++) game_update(&g5, &z, 1 / 60.0f); }
+    CHECK(g5.state == 1, "arrivee ouverte apres le boss");
+
     if (!fails) puts("OK : logique des objets");
     return fails ? 1 : 0;
 }

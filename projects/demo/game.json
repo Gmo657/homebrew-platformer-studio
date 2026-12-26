@@ -1,6 +1,6 @@
 {
  "title": "Demo Plateformes",
- "subtitle": "16 niveaux - tous les objets du studio",
+ "subtitle": "17 niveaux - boss, mondes et bonus",
  "levels": [
   "scene.json",
   "level2.json",
@@ -17,8 +17,51 @@
   "level13.json",
   "level14.json",
   "level15.json",
-  "level16.json"
+  "level16.json",
+  "level17.json"
  ],
  "timer": true,
- "lives": 5
+ "lives": 5,
+ "worlds": [
+  {
+   "name": "PRAIRIE",
+   "count": 4
+  },
+  {
+   "name": "DESERT",
+   "count": 4
+  },
+  {
+   "name": "NEIGE",
+   "count": 4
+  },
+  {
+   "name": "VOLCAN",
+   "count": 5
+  }
+ ],
+ "info": {
+  "scene.json": {
+   "intro": "BIENVENUE DANS LA PRAIRIE !|RAMASSEZ TOUTES LES PIECES D'UN NIVEAU POUR GAGNER UNE GEMME."
+  },
+  "level4.json": {
+   "outro": "BRAVO ! LE GARDIEN DE LA PRAIRIE EST VAINCU."
+  },
+  "level5.json": {
+   "intro": "LE DESERT : ATTENTION AUX PLATEFORMES FRAGILES !"
+  },
+  "level8.json": {
+   "outro": "LE SCARABEE GEANT S'EST ECROULE.|LA NEIGE VOUS ATTEND..."
+  },
+  "level12.json": {
+   "outro": "LE GOLEM DE GLACE A FONDU !|PLUS QU'UN MONDE."
+  },
+  "level16.json": {
+   "outro": "LE ROI DU VOLCAN EST VAINCU !|UN NIVEAU SECRET S'OUVRE AVEC 6 GEMMES."
+  },
+  "level17.json": {
+   "bonus": 6,
+   "intro": "NIVEAU SECRET : RAMASSEZ TOUT !"
+  }
+ }
 }

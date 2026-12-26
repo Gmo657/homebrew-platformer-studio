@@ -81,6 +81,12 @@ class Lv:
             s.add(type="key", pos=[sc[0], sc[1] + 1.2, sc[2]])
         return sc
 
+    def arena(s, w=16, l=16, col=STONE, hp=3):          # arène de boss : l'arrivée (au fond) ne s'ouvre qu'après sa défaite
+        c = s.plat(w, l, col)
+        s.at(c, "boss", range=[6, 0, 6], hp=hp)
+        s.add(type="goal", pos=[c[0], c[1], c[2] - l / 2 + 1.5])
+        return c
+
     def door(s, c, w=3):
         s.add(type="door", pos=[c[0], c[1] + 3, c[2]], size=[w + 0.6, 6, 0.5], color="#D4A82A")
 
@@ -121,7 +127,7 @@ def make():
     for i in range(3):
         v.mover_gap(8.0, speed=0.9 + 0.15 * i, col="#8A8AD0"); c = v.plat(5, 4, GRASS); v.coins(c, 2)
     v.gap(2.2); c = v.plat(5, 4, SAND); v.at(c, "checkpoint")
-    v.mover_gap(8.0, speed=1.3); v.goal(); L.append(v)
+    v.mover_gap(8.0, speed=1.3); v.arena(16, 16, STONE, hp=2); L.append(v)
 
     # 5 — zone dangereuse
     v = Lv("Lave", "#F4B27A", 9, 26)
@@ -160,7 +166,7 @@ def make():
     c = v.plat(5, 8, STONE); v.at(c, "boost", yaw=0)
     v.gap(8.0, free=True); c = v.plat(6, 6, MINT); v.at(c, "checkpoint")
     c = v.plat(5, 8, STONE); v.at(c, "boost", yaw=0)
-    v.gap(8.0, free=True); v.goal(7, 6, MINT); L.append(v)
+    v.gap(8.0, free=True); v.arena(16, 16, MINT, hp=2); L.append(v)
 
     # 9 — portails
     v = Lv("Portails", "#3B3F8F", 9, 26)
@@ -195,7 +201,7 @@ def make():
         v.gap(2.2, 1.1); c = v.plat(4, 4, STONE if i % 2 else WOOD, dx=(1.8 if i % 2 else -1.8)); v.coins(c, 1)
         if i == 2: v.at(c, "checkpoint")
     v.spring_hop(5.0, SAND); c = v.plat(5, 5, MINT); v.at(c, "checkpoint")
-    v.spring_hop(5.0, SAND); v.goal(6, 6, MINT); L.append(v)
+    v.spring_hop(5.0, SAND); v.arena(16, 16, MINT, hp=3); L.append(v)
 
     # 13 — deux serrures
     v = Lv("Deux serrures", "#8FA8D8")
@@ -242,7 +248,15 @@ def make():
     v.spring_hop(5.0, ICE); c = v.plat(5, 6, ICE); v.side(True, left=True)
     v.gap(2.2); c = v.plat(3, 8, WOOD); v.door(c, 3)
     v.gap(2.2); c = v.plat(8, 8, MINT); v.at(c, "boost", yaw=0, dz=2)
-    v.gap(8.0, free=True); v.goal(8, 8, MINT); L.append(v)
+    v.gap(8.0, free=True); v.arena(16, 16, MINT, hp=3); L.append(v)
+
+    # 17 — niveau bonus : débloqué avec des gemmes (niveaux terminés avec toutes les pièces)
+    v = Lv("Bonus etoiles", "#2A1A5A", 9.0, 26)
+    c = v.begin(8, 8, CANDY); v.coins(c, 5, along="x", off=-2)
+    for i in range(6):
+        v.gap(2.4); c = v.plat(4, 4, CANDY, dx=(2.0 if i % 2 else -2.0)); v.coins(c, 3, along="x", off=0.5)
+        if i == 2: v.at(c, "power", dz=-0.8, kind=1)
+    v.gap(2.4); v.goal(8, 8, CANDY); L.append(v)
     return L
 
 
@@ -259,8 +273,19 @@ def main():
     g = json.load(open(os.path.join(ROOT, "game.json"), encoding="utf-8"))
     g["levels"] = names
     g["title"] = "Demo Plateformes"
-    g["subtitle"] = "16 niveaux - tous les objets du studio"
+    g["subtitle"] = "17 niveaux - boss, mondes et bonus"
     g["lives"] = 5
+    g["worlds"] = [{"name": "PRAIRIE", "count": 4}, {"name": "DESERT", "count": 4}, {"name": "NEIGE", "count": 4}, {"name": "VOLCAN", "count": 5}]
+    fn = lambda n: "scene.json" if n == 1 else "level%d.json" % n
+    g["info"] = {
+        fn(1): {"intro": "BIENVENUE DANS LA PRAIRIE !|RAMASSEZ TOUTES LES PIECES D'UN NIVEAU POUR GAGNER UNE GEMME."},
+        fn(4): {"outro": "BRAVO ! LE GARDIEN DE LA PRAIRIE EST VAINCU."},
+        fn(5): {"intro": "LE DESERT : ATTENTION AUX PLATEFORMES FRAGILES !"},
+        fn(8): {"outro": "LE SCARABEE GEANT S'EST ECROULE.|LA NEIGE VOUS ATTEND..."},
+        fn(12): {"outro": "LE GOLEM DE GLACE A FONDU !|PLUS QU'UN MONDE."},
+        fn(16): {"outro": "LE ROI DU VOLCAN EST VAINCU !|UN NIVEAU SECRET S'OUVRE AVEC 6 GEMMES."},
+        fn(17): {"bonus": 6, "intro": "NIVEAU SECRET : RAMASSEZ TOUT !"},
+    }
     with open(os.path.join(ROOT, "game.json"), "w", encoding="utf-8") as f:
         json.dump(g, f, indent=1, ensure_ascii=False)
     print("OK : %d niveaux" % len(levels))
