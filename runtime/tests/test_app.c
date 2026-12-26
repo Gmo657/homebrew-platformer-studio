@@ -35,6 +35,15 @@ int main(void) {
     CHECK(a.screen == 4, "ecran de fin apres le dernier niveau");
     in.start = true; app_update(&a, &in, 1 / 60.0f); in.start = false;
     CHECK(a.screen == 0, "retour au titre");
+    /* fantome : la course est enregistree, le record la conserve, elle est relue a la reouverture du niveau */
+    app_init(&a, -1);
+    a.timerOn = true; a.screen = 1; a.sel = 0; in.jumpPressed = true; app_update(&a, &in, 1 / 60.0f); in.jumpPressed = false;
+    in.ly = 1.0f; for (int i = 0; i < 90; i++) app_update(&a, &in, 1 / 60.0f); in.ly = 0;
+    CHECK(app_ghost_samples(0) >= 25, "course enregistree (20 echantillons par seconde)");
+    a.game.state = 1; a.game.time = 4.0f; app_update(&a, &in, 1 / 60.0f);
+    CHECK(a.newRecord && app_ghost_samples(1) >= 25, "nouveau record : fantome conserve");
+    app_init(&a, -1); a.timerOn = true; a.screen = 1; a.sel = 0; in.jumpPressed = true; app_update(&a, &in, 1 / 60.0f); in.jumpPressed = false;
+    CHECK(app_ghost_samples(1) >= 25, "fantome relu depuis le fichier");
     if (!fails) puts("OK : niveaux ordonnes, personnages, fin");
     return fails ? 1 : 0;
 }

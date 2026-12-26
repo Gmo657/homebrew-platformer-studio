@@ -190,6 +190,8 @@ typedef struct {
 } Game;
 
 void game_init(Game *g, const SceneData *sc);
+void game_set_ghost(const Vec3 *pos, float yaw, bool on);   /* fantôme du meilleur temps (dessiné par game_draw) */
+int  app_ghost_samples(int which);   /* tests : échantillons du fantôme enregistré (0) ou du meilleur (1) */
 void game_set_lives(int n);          /* vies par niveau pour les prochains game_init (0 = illimitées) */
 void game_set_quality(int q);        /* 0 basse, 1 moyenne, 2 haute (ciel, textures) */
 int  game_quality(void);
