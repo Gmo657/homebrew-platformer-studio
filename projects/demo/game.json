@@ -19,5 +19,6 @@
   "level15.json",
   "level16.json"
  ],
- "timer": true
+ "timer": true,
+ "lives": 5
 }

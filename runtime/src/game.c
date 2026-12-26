@@ -96,6 +96,9 @@ int game_pose(const Mesh *m, float phase, float amp, bool air, MeshTri *out) {
     return n;
 }
 
+static int s_lives0;
+void game_set_lives(int n) { s_lives0 = n < 0 ? 0 : (n > 9 ? 9 : n); }
+
 static void respawn(Game *g) {
     g->p.pos = g->respawnPos;
     g->p.vel = v3(0, 0, 0);
@@ -178,6 +181,7 @@ static void update_camera(Game *g, const Input *in, float dt, bool snap) {
 void game_init(Game *g, const SceneData *sc) {
     memset(g, 0, sizeof *g);
     g->sc = sc;
+    g->lives = s_lives0;
     g->respawnPos = sc->start;
     g->cpIdx = -1;
     respawn(g);
@@ -252,6 +256,21 @@ static void burst(Game *g, Vec3 pos, int n, uint32_t color, float speed, float u
     }
 }
 
+/* Dégât (ennemi, danger) ou chute dans le vide (pit). Le bouclier absorbe un dégât ; sans vies (0) on réapparaît indéfiniment. */
+static void hurt(Game *g, bool pit) {
+    Player *p = &g->p;
+    if (!pit && g->tShield > 0.0f) {
+        g->tShield = 0.0f; burst(g, p->pos, 12, 0x60A8FF, 4.0f, 3.0f); p->vel.y = 8.0f; p->onGround = false; audio_play(SFX_STOMP);
+        return;
+    }
+    g->deaths++; audio_play(SFX_DEATH);
+    if (s_lives0 > 0) {
+        g->lives--;
+        if (g->lives <= 0) { g->lives = 0; g->state = 2; g->stateT = 0; return; }
+    }
+    respawn(g);
+}
+
 static void update_particles(Game *g, float dt) {
     for (int i = 0; i < PS_MAX_PARTS; i++) {
         Particle *q = &g->pt[i];
@@ -292,8 +311,12 @@ void game_update(Game *g, const Input *in, float dt) {
         if (g->stateT > 2.5f) g->finished = true;
         return;
     }
+    if (g->state == 2) { g->stateT += dt; update_camera(g, in, dt, false); return; }          /* plus de vies : l'appli propose de recommencer */
     if (in->reset) respawn(g);
     g->time += dt;
+    if (g->tSpeed > 0) g->tSpeed -= dt;
+    if (g->tJump > 0) g->tJump -= dt;
+    if (g->tShield > 0) g->tShield -= dt;
 
     /* Plateformes mobiles : on emporte le joueur s'il se tient dessus */
     for (int m = 0; m < n_movers(g); m++) {
@@ -315,7 +338,7 @@ void game_update(Game *g, const Input *in, float dt) {
     if (mag > 1.0f) wish = v3mul(wish, 1.0f / mag);
     if (g->boostT > 0) g->boostT -= dt;
     if (g->portalCD > 0) g->portalCD -= dt;
-    Vec3 target = v3mul(wish, RUN_SPEED);
+    Vec3 target = v3mul(wish, RUN_SPEED * (g->tSpeed > 0 ? 1.5f : 1.0f));
     if (g->boostT > 0) target = v3add(target, v3mul(g->boostDir, BOOST_SPEED * (g->boostT / 0.7f)));
     if (p->wjT > 0) p->wjT -= dt;
     if (p->wallT > 0) p->wallT -= dt;
@@ -327,15 +350,16 @@ void game_update(Game *g, const Input *in, float dt) {
     if (mag > 0.2f) p->yaw = atan2f(wish.x, -wish.z);
 
     /* Saut : coyote time, saut variable, double saut */
+    const float JS = JUMP_SPEED * (g->tJump > 0 ? 1.3f : 1.0f);
     if (p->onGround) p->airJumps = 1;
     p->coyote = p->onGround ? 0.1f : p->coyote - dt;
     if (in->jumpPressed) {
-        if (p->coyote > 0) { burst(g, p->pos, 4, 0xE8E8E0, 1.6f, 1.5f); p->vel.y = JUMP_SPEED; p->coyote = 0; p->onGround = false; p->cutOk = true; audio_play(SFX_JUMP); }
+        if (p->coyote > 0) { burst(g, p->pos, 4, 0xE8E8E0, 1.6f, 1.5f); p->vel.y = JS; p->coyote = 0; p->onGround = false; p->cutOk = true; audio_play(SFX_JUMP); }
         else if (p->wallT > 0 && !p->onGround) {                                           /* saut mural */
-            burst(g, p->pos, 6, 0xE8E8E0, 2.0f, 0.8f); p->vel.y = JUMP_SPEED * 0.95f; p->vel.x = p->wallNx * 7.5f; p->vel.z = p->wallNz * 7.5f;
+            burst(g, p->pos, 6, 0xE8E8E0, 2.0f, 0.8f); p->vel.y = JS * 0.95f; p->vel.x = p->wallNx * 7.5f; p->vel.z = p->wallNz * 7.5f;
             p->yaw = atan2f(p->wallNx, -p->wallNz); p->wallT = 0; p->wjT = 0.28f; p->airJumps = 1; p->cutOk = false; audio_play(SFX_DJUMP);
         }
-        else if (p->airJumps > 0) { burst(g, p->pos, 6, 0xBFE8FF, 2.0f, 0.5f); p->vel.y = JUMP_SPEED * 0.88f; p->airJumps--; p->cutOk = true; audio_play(SFX_DJUMP); }
+        else if (p->airJumps > 0) { burst(g, p->pos, 6, 0xBFE8FF, 2.0f, 0.5f); p->vel.y = JS * 0.88f; p->airJumps--; p->cutOk = true; audio_play(SFX_DJUMP); }
     }
     if (p->cutOk && !in->jump && p->vel.y > 4.5f) p->vel.y = 4.5f;
     p->vel.y += GRAVITY * dt;
@@ -353,7 +377,7 @@ void game_update(Game *g, const Input *in, float dt) {
     { float spd = sqrtf(p->vel.x * p->vel.x + p->vel.z * p->vel.z);                                   /* animation de marche */
       if (p->onGround && spd > 0.5f) p->walk += spd * dt * 1.7f; else if (!p->onGround) p->walk += dt * 2.0f; else p->walk *= 0.8f; }
 
-    if (p->pos.y < -25.0f) { g->deaths++; audio_play(SFX_DEATH); respawn(g); }
+    if (p->pos.y < -25.0f) hurt(g, true);
 
     /* Ressorts */
     for (int i = 0; i < sc->nsprings && i < PS_MAX_SPRINGS; i++) {
@@ -374,6 +398,18 @@ void game_update(Game *g, const Input *in, float dt) {
                 for (int k = 0; k < n_doors(g); k++) burst(g, sc->doors[k].pos, 12, 0xE8C040, 4.0f, 3.0f);
             }
         }
+    }
+
+    /* Pouvoirs : 1 vitesse (8 s), 2 grand saut (10 s), 3 bouclier (20 s), 4 coeur (+1 vie) */
+    for (int i = 0; i < sc->npowers && i < PS_MAX_POWERS; i++) {
+        if (g->powerGot[i]) continue;
+        Vec3 d = v3sub(v3(p->pos.x, p->pos.y + 0.8f, p->pos.z), v3(sc->powers[i].pos.x, sc->powers[i].pos.y + 0.3f, sc->powers[i].pos.z));
+        if (v3dot(d, d) > 1.3f) continue;
+        int kd = sc->powers[i].link;
+        static const uint32_t pc[5] = { 0xFFFFFF, 0x30E0FF, 0x40E070, 0x4080FF, 0xFF4060 };
+        g->powerGot[i] = true; audio_play(kd == 4 ? SFX_CHECK : SFX_COIN); burst(g, sc->powers[i].pos, 12, pc[kd >= 1 && kd <= 4 ? kd : 0], 3.5f, 3.5f);
+        if (kd == 1) g->tSpeed = 8.0f; else if (kd == 2) g->tJump = 10.0f; else if (kd == 3) g->tShield = 20.0f;
+        else if (kd == 4 && s_lives0 > 0 && g->lives < 9) g->lives++;
     }
 
     /* Tapis d'accélération */
@@ -425,7 +461,7 @@ void game_update(Game *g, const Input *in, float dt) {
 
     /* Dangers (lave, pics...) */
     for (int i = 0; i < sc->nhazards && i < PS_MAX_HAZARDS; i++) {
-        if (overlap_box(p->pos, &sc->hazards[i])) { g->deaths++; audio_play(SFX_DEATH); respawn(g); break; }
+        if (overlap_box(p->pos, &sc->hazards[i])) { hurt(g, false); break; }
     }
 
     /* Pièces */
@@ -456,7 +492,7 @@ void game_update(Game *g, const Input *in, float dt) {
         SceneBox eb = { v3(e->pos.x, e->pos.y + 0.45f, e->pos.z), v3(0.9f, 0.9f, 0.9f), 0 };
         if (overlap_box(p->pos, &eb)) {
             if (p->vel.y < 0 && p->pos.y > e->pos.y + 0.5f) { e->alive = false; burst(g, v3(e->pos.x, e->pos.y + 0.5f, e->pos.z), 10, 0xE05050, 3.5f, 4.0f); p->vel.y = 9.0f; p->airJumps = 1; p->cutOk = false; audio_play(SFX_STOMP); }
-            else { g->deaths++; audio_play(SFX_DEATH); respawn(g); }
+            else hurt(g, false);
         }
     }
 
@@ -471,8 +507,18 @@ void game_update(Game *g, const Input *in, float dt) {
 
 /* ---------------------------------------------------------------- ciel et textures (communs à toutes les plateformes) */
 /* Effets décoratifs (ciel, textures) : un seul réglage, identique sur toutes les plateformes, pensé pour rester fluide partout. */
-enum { FX_BANDS = 14, FX_CLOUDS = 5, FX_STARS = 20, FX_BUDGET = 60, FX_TILES = 4 };
-#define FX_DIST 14.0f
+/* Qualité réglable (menu pause) : 0 basse, 1 moyenne (réglage universel d'origine), 2 haute */
+static int s_q = 1;
+static const int Q_BANDS[3] = { 6, 14, 20 }, Q_CLOUDS[3] = { 2, 5, 7 }, Q_STARS[3] = { 0, 20, 36 }, Q_BUDGET[3] = { 0, 60, 110 }, Q_TILES[3] = { 1, 4, 5 };
+static const float Q_DIST[3] = { 0.0f, 14.0f, 18.0f };
+#define FX_BANDS  Q_BANDS[s_q]
+#define FX_CLOUDS Q_CLOUDS[s_q]
+#define FX_STARS  Q_STARS[s_q]
+#define FX_BUDGET Q_BUDGET[s_q]
+#define FX_TILES  Q_TILES[s_q]
+#define FX_DIST   Q_DIST[s_q]
+void game_set_quality(int q) { s_q = q < 0 ? 0 : (q > 2 ? 2 : q); }
+int game_quality(void) { return s_q; }
 
 static uint32_t mixc(uint32_t a, uint32_t b, float t) {
     if (t < 0) t = 0;
@@ -567,6 +613,15 @@ void game_draw(Game *g) {
     for (int i = 0; i < n_movers(g); i++)
         gfx_draw_box(g->mpos[i], sc->movers[i].size, sc->movers[i].color);
 
+    for (int i = 0; i < sc->npowers && i < PS_MAX_POWERS; i++) {      /* pouvoirs : cube coloré qui tourne et flotte */
+        if (g->powerGot[i]) continue;
+        static const uint32_t pc[5] = { 0xFFFFFF, 0x30E0FF, 0x40E070, 0x4080FF, 0xFF4060 };
+        int kd = sc->powers[i].link; uint32_t col = pc[kd >= 1 && kd <= 4 ? kd : 0];
+        Vec3 k = sc->powers[i].pos; float bob = sinf(g->t * 3.0f + (float)i) * 0.12f;
+        gfx_draw_box(v3(k.x, k.y + 0.4f + bob, k.z), v3(0.5f, 0.5f, 0.5f), col);
+        gfx_draw_box(v3(k.x, k.y + 0.4f + bob, k.z), v3(0.62f, 0.14f, 0.62f), 0xFFFFFF);
+        gfx_draw_box(v3(k.x, k.y + 0.4f + bob, k.z), v3(0.14f, 0.62f, 0.14f), 0xFFFFFF);
+    }
     for (int i = 0; i < sc->nkeys && i < PS_MAX_KEYS; i++) {         /* clés : anneau + tige qui tournent */
         if (g->keyGot[i]) continue;
         Vec3 k = sc->keys[i].pos; float a = g->t * 2.2f, ca = cosf(a), sa = sinf(a), bob = sinf(g->t * 3.0f + i) * 0.08f;
@@ -691,6 +746,10 @@ void game_draw(Game *g) {
         gfx_rect(6 + i * 8, 6, 6, 6, g->coinGot[i] ? 0xFFD21E : 0x50501E);
     for (int i = 0; i < sc->nkeys && i < PS_MAX_KEYS; i++)           /* clés : pastilles bleues sous les pièces */
         gfx_rect(6 + i * 10, 16, 8, 6, g->keyGot[i] ? 0xFFE070 : 0x30406A);
+    if (s_lives0 > 0)                                                  /* vies : coeurs rouges */
+        for (int i = 0; i < g->lives && i < 9; i++) { gfx_rect(6 + i * 11, 26, 9, 8, 0x601020); gfx_rect(7 + i * 11, 27, 7, 6, 0xFF4060); gfx_rect(9 + i * 11, 28, 2, 2, 0xFFB0C0); }
+    { float tt[3] = { g->tSpeed, g->tJump, g->tShield }; uint32_t tc[3] = { 0x30E0FF, 0x40E070, 0x4080FF }; int row = 0;       /* pouvoirs actifs : barres qui se vident */
+      for (int i = 0; i < 3; i++) if (tt[i] > 0) { gfx_rect(6, 38 + row * 8, 42, 6, 0x101820); gfx_rect(7, 39 + row * 8, (int)(40.0f * (tt[i] > 10 ? 10 : tt[i]) / 10.0f), 4, tc[i]); row++; } }
     if (g->state == 1) {
         int b = 4;
         gfx_rect(0, 0, GFX_W, b, 0x30E060); gfx_rect(0, GFX_H - b, GFX_W, b, 0x30E060);

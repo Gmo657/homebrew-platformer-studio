@@ -117,7 +117,7 @@ def make():
 
     # 4 — plateformes mobiles
     v = Lv("Navettes", "#8FD3F7")
-    v.begin(6, 6)
+    c = v.begin(6, 6); v.at(c, "power", dx=2, kind=1)        # vitesse
     for i in range(3):
         v.mover_gap(8.0, speed=0.9 + 0.15 * i, col="#8A8AD0"); c = v.plat(5, 4, GRASS); v.coins(c, 2)
     v.gap(2.2); c = v.plat(5, 4, SAND); v.at(c, "checkpoint")
@@ -190,7 +190,7 @@ def make():
 
     # 12 — la tour
     v = Lv("La tour", "#CFE6FF", 10, 32)
-    v.begin(6, 6, STONE)
+    c = v.begin(6, 6, STONE); v.at(c, "power", dx=2, kind=2)        # grand saut pour monter la tour
     for i in range(6):
         v.gap(2.2, 1.1); c = v.plat(4, 4, STONE if i % 2 else WOOD, dx=(1.8 if i % 2 else -1.8)); v.coins(c, 1)
         if i == 2: v.at(c, "checkpoint")
@@ -219,7 +219,7 @@ def make():
 
     # 15 — volcan
     v = Lv("Volcan", "#F28C5A", 9, 28)
-    v.begin(8, 6, ROCK); v.gap(2.2)
+    c = v.begin(8, 6, ROCK); v.at(c, "power", dx=2, kind=3); v.gap(2.2)      # bouclier contre la lave
     c = v.plat(7, 8, ROCK); v.at(c, "hazard", dx=2, size=[3, 0.4, 3], color="#D02020"); v.at(c, "enemy", dx=-1.5, range=[0, 0, 2.5])
     v.mover_gap(8.0, speed=1.1, col="#9A5A5A"); c = v.plat(5, 5, STONE); v.at(c, "checkpoint")
     for c in v.crumbles(4, "#B06A4A"):
@@ -231,7 +231,7 @@ def make():
 
     # 16 — grand final : tout y est
     v = Lv("Grand final", "#6FB0F0", 9.5, 26)
-    c = v.begin(8, 8, GRASS); v.coins(c, 3, along="x", off=-2)
+    c = v.begin(8, 8, GRASS); v.coins(c, 3, along="x", off=-2); v.at(c, "power", dx=2.5, kind=4)
     v.gap(2.2); c = v.plat(6, 6, STONE); v.at(c, "boost", yaw=0, dz=2)
     v.gap(6.5, free=True); c = v.plat(7, 8, GRASS); v.at(c, "enemy", range=[0, 0, 2.5]); v.at(c, "checkpoint", dz=3)
     v.mover_gap(8.0, speed=1.0); c = v.plat(6, 6, SAND); v.side(True)
@@ -260,6 +260,7 @@ def main():
     g["levels"] = names
     g["title"] = "Demo Plateformes"
     g["subtitle"] = "16 niveaux - tous les objets du studio"
+    g["lives"] = 5
     with open(os.path.join(ROOT, "game.json"), "w", encoding="utf-8") as f:
         json.dump(g, f, indent=1, ensure_ascii=False)
     print("OK : %d niveaux" % len(levels))

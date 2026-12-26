@@ -87,6 +87,34 @@ int main(void) {
     { Input z = none(); game_update(&g3, &z, 1 / 60.0f); }
     CHECK(g3.p.wallT <= 0, "pas de contact mural loin du mur");
 
+    /* 6. pouvoirs, vies, bouclier */
+    static const char *L4 = "name pw\nstart 0 0 0\nbox 0 -0.5 0 20 1 20 5DB04A\npower 0 0 -2 1\npower 2 0 -2 3\npower 4 0 -2 4\nhazard 0 0.2 4 2 0.4 2 D02020\n";
+    static SceneData sc4; static Game g4;
+    CHECK(scene_parse(L4, (int)strlen(L4), &sc4), "scene_parse 4");
+    CHECK(sc4.npowers == 3 && sc4.powers[1].link == 3, "comptage des pouvoirs");
+    game_set_lives(2);
+    game_init(&g4, &sc4);
+    CHECK(g4.lives == 2, "vies de depart");
+    g4.p.pos = v3(0, 0, -2);
+    { Input z = none(); for (int i = 0; i < 3; i++) game_update(&g4, &z, 1 / 60.0f); }
+    CHECK(g4.powerGot[0] && g4.tSpeed > 7.0f, "pouvoir de vitesse ramasse");
+    g4.p.pos = v3(2, 0, -2);
+    { Input z = none(); game_update(&g4, &z, 1 / 60.0f); }
+    CHECK(g4.tShield > 19.0f, "bouclier ramasse");
+    g4.p.pos = v3(0, 0, 4);                                   /* danger : le bouclier absorbe le coup */
+    { Input z = none(); game_update(&g4, &z, 1 / 60.0f); }
+    CHECK(g4.lives == 2 && g4.tShield <= 0.0f && g4.state == 0, "le bouclier protege d'un danger");
+    g4.p.pos = v3(0, 0, 4); g4.p.vel = v3(0, 0, 0);
+    { Input z = none(); game_update(&g4, &z, 1 / 60.0f); }
+    CHECK(g4.lives == 1 && g4.state == 0, "une vie perdue");
+    g4.p.pos = v3(4, 0, -2);
+    { Input z = none(); game_update(&g4, &z, 1 / 60.0f); }
+    CHECK(g4.lives == 2, "le coeur rend une vie");
+    g4.p.pos = v3(0, 0, 4); { Input z = none(); game_update(&g4, &z, 1 / 60.0f); }
+    g4.p.pos = v3(0, 0, 4); { Input z = none(); game_update(&g4, &z, 1 / 60.0f); }
+    CHECK(g4.state == 2, "plus de vies : game over");
+    game_set_lives(0);
+
     if (!fails) puts("OK : logique des objets");
     return fails ? 1 : 0;
 }

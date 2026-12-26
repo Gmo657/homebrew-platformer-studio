@@ -23,6 +23,7 @@ const DEFAULTS = {
   crumble: () => ({ type: "crumble", pos: [0, 0, 0], size: [3, 0.6, 3], color: "#C89B5A" }),
   boost: () => ({ type: "boost", pos: [0, 0, 0], yaw: 0 }),
   portal: () => ({ type: "portal", pos: [0, 0, 0], link: 1 }),
+  power: () => ({ type: "power", pos: [0, 1, 0], kind: 1 }),
 };
 
 // Boîte visuelle d'un objet : centre, taille, couleur (mêmes dimensions que le jeu)
@@ -42,6 +43,7 @@ function boxOf(o) {
     case "crumble": return { c: [x, y, z], s: o.size, col: o.color || "#C89B5A" };
     case "boost": return { c: [x, y + 0.06, z], s: [1.2, 0.12, 1.2], col: "#18C8E8" };
     case "portal": return { c: [x, y + 0.06, z], s: [1.4, 0.12, 1.4], col: ["#B050FF", "#30D0FF", "#FF60B0", "#80FF60"][((o.link || 1) - 1) & 3] };
+    case "power": return { c: [x, y + 0.4, z], s: [0.5, 0.5, 0.5], col: ["#30E0FF", "#40E070", "#4080FF", "#FF4060"][((o.kind || 1) - 1) & 3] };
     case "spring": return { c: [x, y + 0.15, z], s: [0.9, 0.3, 0.9], col: "#FF8A20" };
   }
 }
@@ -313,7 +315,7 @@ function duplicate() {
 function remove() { if (sel < 0) return; pushUndo(); scene.objects.splice(sel, 1); select(-1); draw(); }
 function select(i) { sel = i; refreshInspector(); draw(); }
 
-const LABELS = { box: "Plateforme", coin: "Pièce", enemy: "Ennemi", start: "Départ", goal: "Arrivée", checkpoint: "Checkpoint", mover: "Plateforme mobile", spring: "Ressort", hazard: "Danger", crumble: "Plateforme fragile", key: "Clé", door: "Porte", boost: "Tapis d'accélération", portal: "Portail" };
+const LABELS = { box: "Plateforme", coin: "Pièce", enemy: "Ennemi", start: "Départ", goal: "Arrivée", checkpoint: "Checkpoint", mover: "Plateforme mobile", spring: "Ressort", hazard: "Danger", crumble: "Plateforme fragile", key: "Clé", door: "Porte", boost: "Tapis d'accélération", portal: "Portail", power: "Pouvoir" };
 function numRow(label, arr, key) {
   return `<div class="row"><span>${label}</span>` + [0, 1, 2].map((i) =>
     `<input type="number" step="0.5" data-k="${key}" data-i="${i}" value="${arr[i]}" style="width:56px">`).join("") + "</div>";
@@ -331,6 +333,7 @@ function refreshInspector() {
     (o.type === "enemy" ? numRow("Patr.", o.range, "range") : "") +
     (o.type === "boost" ? `<label>Cap (°) <input type="number" step="15" id="yaw" value="${o.yaw ?? 0}"></label><small>0° = vers -Z (« devant » au départ)</small>` : "") +
     (o.type === "portal" ? `<label>Paire n° <input type="number" step="1" min="1" id="lnk" value="${o.link ?? 1}"></label><small>Deux portails avec le même numéro sont reliés.</small>` : "") +
+    (o.type === "power" ? `<label>Type <select id="pwk">${["Vitesse (8 s)", "Grand saut (10 s)", "Bouclier (20 s)", "Coeur (+1 vie)"].map((t, i) => `<option value="${i + 1}"${(o.kind ?? 1) === i + 1 ? " selected" : ""}>${t}</option>`).join("")}</select></label><small>Le coeur ne sert que si « Vies par niveau » est supérieur à 0.</small>` : "") +
     (o.type === "mover" ? numRow("Course", o.range, "range") + `<label>Vitesse <input type="number" step="0.1" id="spd" value="${o.speed ?? 1}"></label>` : "");
   el.querySelectorAll("input[data-k]").forEach((inp) => inp.addEventListener("focus", pushUndo));
   el.querySelectorAll("input[data-k]").forEach((inp) => inp.addEventListener("input", () => {
@@ -340,6 +343,7 @@ function refreshInspector() {
   const c = $("#col"); if (c) { c.addEventListener("focus", pushUndo); c.addEventListener("input", () => { o.color = c.value; draw(); }); }
   const yw = $("#yaw"); if (yw) { yw.addEventListener("focus", pushUndo); yw.addEventListener("input", () => { const v = parseFloat(yw.value); if (!isNaN(v)) { o.yaw = v; draw(); } }); }
   const lk = $("#lnk"); if (lk) { lk.addEventListener("focus", pushUndo); lk.addEventListener("input", () => { const v = parseInt(lk.value, 10); if (!isNaN(v) && v > 0) { o.link = v; draw(); } }); }
+  const pk = $("#pwk"); if (pk) { pk.addEventListener("focus", pushUndo); pk.addEventListener("change", () => { o.kind = parseInt(pk.value, 10); draw(); }); }
   const sp = $("#spd"); if (sp) { sp.addEventListener("focus", pushUndo); sp.addEventListener("input", () => { const v = parseFloat(sp.value); if (!isNaN(v)) { o.speed = v; draw(); } }); }
 }
 
@@ -568,7 +572,7 @@ async function loadGame() {
   gameInfo = await api("game");
   if (curLevel >= gameInfo.levels.length) curLevel = 0;
   $("#gTitle").value = gameInfo.title || ""; $("#gSub").value = gameInfo.subtitle || ""; $("#gTimer").checked = gameInfo.timer !== false;
-  $("#gOrdered").checked = gameInfo.ordered !== false; $("#gEndTitle").value = gameInfo.endtitle || ""; $("#gEndText").value = (gameInfo.endtext || "").replace(/\|/g, "\n");
+  $("#gOrdered").checked = gameInfo.ordered !== false; $("#gLives").value = gameInfo.lives || 0; $("#gEndTitle").value = gameInfo.endtitle || ""; $("#gEndText").value = (gameInfo.endtext || "").replace(/\|/g, "\n");
   renderChars(); renderTiles(); drawLogo(); renderSounds();
 }
 function renderTiles() {
@@ -678,6 +682,7 @@ function bindGame() {
   $("#gTitle").addEventListener("change", () => api("game", { title: $("#gTitle").value }).then(() => loadGame()));
   $("#gSub").addEventListener("change", () => api("game", { subtitle: $("#gSub").value }));
   $("#gTimer").addEventListener("change", () => api("game", { timer: $("#gTimer").checked }));
+  $("#gLives").addEventListener("change", () => api("game", { lives: $("#gLives").value }));
   $("#gOrdered").addEventListener("change", () => api("game", { ordered: $("#gOrdered").checked }));
   $("#gEndTitle").addEventListener("change", () => api("game", { endtitle: $("#gEndTitle").value }));
   $("#gEndText").addEventListener("change", () => api("game", { endtext: $("#gEndText").value }));

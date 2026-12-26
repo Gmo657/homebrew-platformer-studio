@@ -41,6 +41,7 @@
     <button data-add="coin" title="Pièce"><i>🪙</i>Pièce</button>
     <button data-add="key" title="Clé : ouvre les portes du niveau"><i>🔑</i>Clé</button>
     <button data-add="door" title="Porte (s'ouvre avec toutes les clés)"><i>🚪</i>Porte</button>
+    <button data-add="power" title="Pouvoir à ramasser : vitesse, grand saut, bouclier ou coeur (+1 vie)"><i>⚡</i>Pouvoir</button>
     <button data-add="portal" title="Portail (deux portails de même numéro sont liés)"><i>🌀</i>Portail</button>
   </div>
   <div class="pg"><span class="grp">Dangers</span>
@@ -64,6 +65,7 @@
     <label>Titre <input id="gTitle" maxlength="40"></label>
     <label>Sous-titre <input id="gSub" maxlength="80"></label>
     <label>Chronomètre et records <input type="checkbox" id="gTimer" checked></label>
+    <label>Vies par niveau (0 = illimitées) <input type="number" id="gLives" min="0" max="9" value="0" style="width:50px"></label>
     <label>Niveaux dans l'ordre (verrouillés) <input type="checkbox" id="gOrdered" checked></label>
     <h3>🏁 Écran de fin</h3>
     <label>Titre <input id="gEndTitle" maxlength="40" placeholder="FELICITATIONS !"></label>
