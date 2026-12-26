@@ -30,6 +30,14 @@
   <span id="env"></span>
 </header>
 <nav id="palette" aria-label="Ajouter un objet">
+  <div class="pg" id="pieceLib"><span class="grp">Morceaux de niveau</span>
+    <span id="pieceBtns"></span>
+    <button id="genBtn" title="Remplace le niveau par un niveau aléatoire faisable (même graine = même niveau)"><i>🎲</i>Niveau aléatoire</button>
+    <label class="gen" title="Graine">N° <input type="number" id="genSeed" value="1" min="1" style="width:56px"></label>
+    <label class="gen">Longueur <input type="number" id="genLen" value="8" min="3" max="20" style="width:44px"></label>
+    <label class="gen">Difficulté <select id="genDiff"><option value="1">Facile</option><option value="2" selected>Moyen</option><option value="3">Difficile</option></select></label>
+    <label class="gen">Boss <input type="checkbox" id="genBoss"></label>
+  </div>
   <div class="pg"><span class="grp">Terrain</span>
     <button data-add="box" title="Plateforme fixe"><i>🟩</i>Plateforme</button>
     <button data-add="mover" title="Plateforme mobile"><i>↔️</i>Mobile</button>
@@ -128,6 +136,7 @@
 <pre id="log">Prêt.</pre>
 <div id="pv" hidden><canvas id="game"></canvas><div id="hud"></div><small>ZQSD / WASD / flèches : bouger · Q/E ou ← → : caméra (ou souris) · molette : zoom · Espace : saut (2 fois = double saut) · R : recommencer · Entrée = START · M : muet · manette et écran tactile acceptés</small><button id="pvclose">Fermer (Échap)</button></div>
 <script src="play.js"></script>
+<script src="pieces.js"></script>
 <script src="editor.js"></script>
 </body>
 </html>

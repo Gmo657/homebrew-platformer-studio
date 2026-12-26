@@ -72,6 +72,9 @@ open("/tmp/clip.h", "w").write("#define CLIP_N %d\nstatic const unsigned char CL
 PY
 ( cd runtime && gcc -O1 -Wall -Wextra -Werror -std=gnu11 -Iinclude -I/tmp tests/test_audio.c src/audio.c -o /tmp/ps_audio -lm && /tmp/ps_audio ) || fail "audio µ-law"
 
+echo "== générateur de niveau aléatoire + bibliothèque de morceaux (faisabilité)"
+if command -v node >/dev/null 2>&1; then node tools/test_pieces.js || fail "générateur de niveaux"; else echo "(node absent : test ignoré)"; fi
+
 echo "== plus de 16 niveaux (40 niveaux, pages du menu tactile)"
 rm -rf projects/_big && python3 - <<'PY' || fail "projet 40 niveaux"
 import json, shutil

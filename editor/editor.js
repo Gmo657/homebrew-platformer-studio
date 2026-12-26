@@ -746,6 +746,31 @@ async function exportHtml() {
 
 function resize() { const r = cv.getBoundingClientRect(); cv.width = ov.width = r.width; cv.height = ov.height = r.height; draw(); }
 window.addEventListener("resize", resize);
+// ---------- bibliothèque de morceaux et niveau aléatoire (pieces.js) ----------
+function placePiece(name) {
+  pushUndo();
+  const t = cam.target, n = scene.objects.length;
+  const objs = Pieces.place(name, snap(t[0]), snap(t[1]), snap(t[2]), Math.floor(Math.random() * 1e6) + 1);
+  objs.forEach((o) => { if (o.type === "start" || o.type === "goal") scene.objects = scene.objects.filter((x) => x.type !== o.type); scene.objects.push(o); });
+  select(Math.max(0, scene.objects.length - 1)); draw();
+  log(`Morceau « ${Pieces.PIECES[name].label} » posé (${objs.length} objets) : il se prolonge vers -Z.`);
+}
+function generateLevel() {
+  if (scene.objects.length > 2 && !confirm("Remplacer tous les objets de ce niveau par un niveau aléatoire ? (annulable avec Ctrl+Z)")) return;
+  pushUndo();
+  const seed = Math.max(1, parseInt($("#genSeed").value, 10) || 1);
+  const lv = Pieces.generate(seed, { length: parseInt($("#genLen").value, 10) || 8, difficulty: parseInt($("#genDiff").value, 10), boss: $("#genBoss").checked });
+  scene.objects = lv.objects; scene.sky = lv.sky; $("#sky").value = lv.sky; $("#levelName").value = lv.name;
+  cam.target = [0, 1, -20]; select(-1); draw();
+  $("#genSeed").value = seed + 1;                                   // le prochain clic donne un autre niveau
+  log(`Niveau aléatoire n° ${seed} (${lv.theme}, ${lv.objects.length} objets) : toujours faisable avec les sauts du jeu.`);
+}
+for (const k of Object.keys(Pieces.PIECES)) {
+  const p = Pieces.PIECES[k]; if (!p.w && k !== "arena") continue;
+  const b = document.createElement("button"); b.title = p.label; b.innerHTML = `<i>${p.icon}</i>${p.label}`;
+  b.addEventListener("click", () => placePiece(k)); $("#pieceBtns").appendChild(b);
+}
+$("#genBtn").addEventListener("click", generateLevel);
 document.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => add_(b.dataset.add)));
 $("#dup").onclick = duplicate; $("#del").onclick = remove; $("#save").onclick = save; $("#load").onclick = load;
 $("#b3ds").onclick = () => build("3ds"); $("#b3dss").onclick = () => build("3dssoft"); $("#bwii").onclick = () => build("wii"); $("#bwiiu").onclick = () => build("wiiu"); $("#play").onclick = () => play("level"); $("#playgame").onclick = () => play("game"); $("#exphtml").onclick = exportHtml; $("#undo").onclick = undo; $("#redo").onclick = redo;

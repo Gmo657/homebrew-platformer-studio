@@ -75,6 +75,7 @@
 - **Icônes** : l'icône et la bannière générées par défaut sont redessinées (soleil, nuages, collines, plateforme, pièce, héros à casquette, drapeau).
 - **Boss de fin de monde** : objet « Boss » (points de vie et arène réglables) à écraser plusieurs fois ; l'arrivée du niveau ne s'ouvre qu'après sa défaite.
 - **Mondes** (« PRAIRIE, 4 » = 4 niveaux) affichés dans le menu, **niveaux bonus** débloqués avec des gemmes (niveaux finis avec toutes les pièces) et **textes d'histoire** avant / après un niveau, réglables dans l'éditeur.
+- **Bibliothèque de morceaux de niveau** (escalier, pont, zigzag, tuiles fragiles, ressorts, plateforme mobile, lave, tapis, tour, arène de boss…) à poser en un clic dans l'éditeur, et **générateur de niveau aléatoire** (🎲 graine, longueur, difficulté, boss) : chaque niveau généré est toujours faisable avec les sauts du jeu (vérifié par un test sur 900 niveaux).
 - **Démo de 17 niveaux** : 4 mondes, 4 boss et un niveau bonus, qui utilise tous les objets du studio (voir plus bas).
 - **Menu tactile (3DS)** : l'écran du bas affiche de vrais boutons (jouer, niveaux, pause, reprendre, recommencer, chrono, menu). Le jeu reste jouable aux boutons.
 - **Personnages avec textures** : importez un `.obj` + `.mtl` + image (`.png`/`.jpg`), ou un `.glb`/`.gltf` texturé. Le moteur dessine des triangles unis : la texture est « cuite » en couleurs et les zones les plus contrastées sont subdivisées dans la limite de 1500 triangles. Sélectionnez tous les fichiers d'un coup.
