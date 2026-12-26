@@ -167,6 +167,8 @@ static void text_center(int y, int scale, const char *s, uint32_t color, uint32_
 
 static uint32_t t_sky[PS_MAX_LEVELS];
 static char t_name[PS_MAX_LEVELS][30];
+static bool s_multi;                                       /* la plateforme a deux manettes */
+void app_set_multi(bool on) { s_multi = on; }
 static int t_bonus[PS_MAX_LEVELS];                         /* gemmes nécessaires (0 = niveau normal) */
 static char t_intro[PS_MAX_LEVELS][200], t_outro[PS_MAX_LEVELS][200];
 static int last_px = -2, last_py = -2;
@@ -257,6 +259,7 @@ static void start_level(App *a, int i) {
     if (!s) return;
     a->sc = s; a->cur = i;
     gfx_level(s);
+    game_set_players(s_multi && a->players == 2 && !a->direct ? 2 : 1);
     game_init(&a->game, s);
     a->screen = 2; a->paused = false; a->winSaved = false; a->newRecord = false;
     audio_music_slot(CLIP_LEVEL0 + i);
@@ -293,6 +296,9 @@ static const char *skin_name(int s) { return s < game_skin_count() ? game_skin_n
 static void apply_skin(const App *a) {                  /* héros en blocs (couleurs) ou personnage importé (squelette automatique) */
     if (a->skin < game_skin_count()) { game_set_skin(a->skin); game_set_character(0); }
     else game_set_character(game_char_mesh(a->skin - game_skin_count()));
+    int n = n_skins(), s2 = (a->skin + 1) % n;                  /* joueur 2 : le personnage suivant dans la liste */
+    if (s2 < game_skin_count()) { game_set_skin2(s2); game_set_character2(0); }
+    else game_set_character2(game_char_mesh(s2 - game_skin_count()));
 }
 static void skin_step(App *a, int d) {
     int n = n_skins();
@@ -359,7 +365,8 @@ static int tile_at(const App *a, int px, int py) {
     return -1;
 }
 
-void app_update(App *a, const Input *in_, float dt) {
+void app_update(App *a, const Input *in_, float dt) { app_update2(a, in_, 0, dt); }
+void app_update2(App *a, const Input *in_, const Input *in2, float dt) {
     Input lin = *in_;                                       /* copie : un bouton tactile devient l'action clavier équivalente */
     const Input *in = &lin;
     if (lin.ui) {
@@ -386,6 +393,7 @@ void app_update(App *a, const Input *in_, float dt) {
     } else if (a->screen == 0) {
         if (in->reset || (in->click && in->py >= 205)) a->screen = 3;
         else if (hx) skin_step(a, hx);                       /* gauche / droite : choix du personnage */
+        else if (s_multi && vy) a->players = a->players == 2 ? 1 : 2;    /* haut / bas : 1 ou 2 joueurs */
         else if (ok || in->click) { a->screen = 1; a->sel = 0; }
         else if (in->back) a->quit = true;
     } else if (a->screen == 1) {
@@ -426,8 +434,8 @@ void app_update(App *a, const Input *in_, float dt) {
             if (in->start || in->jumpPressed) { game_init(g, a->sc); a->winSaved = false; a->newRecord = false; ghost_reset(); return; }
             if (in->back && !a->direct) { go_menu(a); return; }
         }
-        game_update(g, in, dt);
-        if (a->timerOn && !a->direct) {                      /* fantôme : enregistre la course, rejoue la meilleure */
+        game_update2(g, in, in2, dt);
+        if (a->timerOn && !a->direct && !g->two) {                      /* fantôme : enregistre la course, rejoue la meilleure */
             if (g->state == 0) ghost_record(g, dt);
             Vec3 gp; float gy;
             if (g->state == 0 && ghost_at(g->time, &gp, &gy)) game_set_ghost(&gp, gy, true); else game_set_ghost(0, 0, false);
@@ -435,7 +443,7 @@ void app_update(App *a, const Input *in_, float dt) {
         if (g->state == 1 && !a->winSaved) {                /* victoire : temps, record, progression */
             a->winSaved = true; a->newRecord = false;
             if (!a->direct) {
-                if (a->timerOn && (a->best[a->cur] <= 0.0f || g->time < a->best[a->cur])) { a->best[a->cur] = g->time; a->newRecord = true; ghost_commit(a->cur); }
+                if (a->timerOn && !g->two && (a->best[a->cur] <= 0.0f || g->time < a->best[a->cur])) { a->best[a->cur] = g->time; a->newRecord = true; ghost_commit(a->cur); }
                 bool had = all_done(a);
                 a->done[a->cur] = true;
                 if (!had && all_done(a)) a->endPending = true;
@@ -570,8 +578,14 @@ static void draw_title_screen(const App *a) {
         { const char *nm = skin_name(a->skin); int ns = text_width(nm, 2) <= 96 ? 2 : 1; text_draw(x + 70, y + (ns == 2 ? 10 : 13), ns, nm, 0xFFFFFF); }
     }
     { char hint[32]; hint[0] = 0; cat(hint, sizeof hint, PS_RESET_NAME); cat(hint, sizeof hint, ": CREDITS");
-      text_center(216, 1, hint, 0xFFFFFF, 0x203060); }
-    text_center(228, 1, "HOMEBREW PLATFORMER STUDIO", 0xDDEEFF, 0xFFFFFFFF);
+      if (s_multi) {
+          text_center(205, 1, a->players == 2 ? "< HAUT/BAS >  JOUEURS : 2" : "< HAUT/BAS >  JOUEURS : 1", 0xFFE24A, 0x402000);
+          text_center(217, 1, hint, 0xFFFFFF, 0x203060);
+          text_center(229, 1, "HOMEBREW PLATFORMER STUDIO", 0xDDEEFF, 0xFFFFFFFF);
+      } else {
+          text_center(216, 1, hint, 0xFFFFFF, 0x203060);
+          text_center(228, 1, "HOMEBREW PLATFORMER STUDIO", 0xDDEEFF, 0xFFFFFFFF);
+      } }
 }
 
 /* Cadenas des niveaux verrouillés (s = échelle) */

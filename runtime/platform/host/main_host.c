@@ -70,14 +70,22 @@ int main(int argc, char **argv) {
     if (strncmp(mode, "skin", 4) == 0) { app.skin = atoi(mode + 4); game_set_skin(app.skin); }
     if (strcmp(mode, "story") == 0) { app.screen = 5; app.storyLv = 3; app.storyOut = true; }
     if (strcmp(mode, "credits") == 0) { in.reset = true; app_update(&app, &in, 1.0f / 60.0f); in.reset = false; }
+    bool two = strcmp(mode, "two") == 0;                           /* essai du mode 2 joueurs : le joueur 2 court à droite */
+    if (two) {
+        app_set_multi(true); app.players = 2;
+        app.screen = 1; app.sel = 0; in.jumpPressed = true; app_update(&app, &in, 1.0f / 60.0f); in.jumpPressed = false;
+        if (app.screen == 5) { in.start = true; app_update(&app, &in, 1.0f / 60.0f); in.start = false; }
+    }
     for (int i = 0; i < frames; i++) {
         memset(&in, 0, sizeof in); in.px = in.py = -1;
+        Input in2; memset(&in2, 0, sizeof in2); in2.px = in2.py = -1;
+        if (two) { in.ly = 1.0f; in2.lx = 0.0f; in2.ly = 0.7f; in2.jump = (i % 60) < 25; in2.jumpPressed = (i % 60) == 0; }
         if (play) {
             in.ly = 1.0f; in.rx = rot;
             in.jump = (i % 50) < 20;
             in.jumpPressed = (i % 50) == 0;
         }
-        app_update(&app, &in, 1.0f / 60.0f);
+        app_update2(&app, &in, two ? &in2 : 0, 1.0f / 60.0f);
     }
     app_render(&app);
     write_ppm(out, &fr);
@@ -88,6 +96,7 @@ int main(int argc, char **argv) {
         for (int i = 0; i < nb; i++) if (app_ui_hit(&app, b[i].x + b[i].w / 2, b[i].y + b[i].h / 2) != b[i].id) { fprintf(stderr, "ECHEC toucher bouton %d\n", b[i].id); return 1; }
     }
     const Game *g = &app.game;
+    if (two) printf("joueur2=(%.2f, %.2f, %.2f) deux=%d\n", g->p2.pos.x, g->p2.pos.y, g->p2.pos.z, g->two);
     printf("[%s] ecran=%d images=%d pos=(%.2f, %.2f, %.2f) sol=%d pieces=%d/%d morts=%d etat=%d niveaux=%d\n",
            app.sc ? app.sc->name : "-", app.screen, frames, g->p.pos.x, g->p.pos.y, g->p.pos.z, g->p.onGround,
            g->coins, app.sc ? app.sc->ncoins : 0, g->deaths, g->state, app.nlev);

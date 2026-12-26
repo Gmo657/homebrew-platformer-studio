@@ -159,6 +159,7 @@ typedef struct {
     float wallNx, wallNz;/* normale du mur touché (vers l'extérieur) */
     float wjT;           /* > 0 : saut mural récent (contrôle aérien réduit) */
     bool cutOk;          /* l'élan vient d'un saut : relâcher le bouton le raccourcit (pas pour ressorts / rebonds) */
+    float boostT, portalCD; Vec3 boostDir;   /* tapis d'accélération / portail : propres à chaque joueur */
 } Player;
 
 typedef struct { Vec3 pos; bool alive; } EnemyState;
@@ -177,7 +178,6 @@ typedef struct {
     unsigned rng;
     float landVy, confettiT;
     float cr[PS_MAX_CRUMBLES];   /* minuterie des plateformes qui s'effondrent (0 = intacte) */
-    float boostT, portalCD; Vec3 boostDir;
     bool keyGot[PS_MAX_KEYS]; int keys;
     bool doorsOpened;
     bool powerGot[PS_MAX_POWERS];
@@ -186,6 +186,8 @@ typedef struct {
     float tSpeed, tJump, tShield;   /* durées restantes des pouvoirs (s) */
     int lives;                  /* vies restantes (0 = illimitées) */
     Vec3 mpos[PS_MAX_MOVERS];   /* position courante des plateformes mobiles */
+    Vec3 mprev[PS_MAX_MOVERS];  /* position à l'image précédente (le 2e joueur est emporté lui aussi) */
+    Player p2; bool two, pass2; /* mode 2 joueurs (Wii / Wii U) : le 2e héros, partagé caméra, vies et pouvoirs */
     int state;           /* 0 = jeu, 1 = niveau gagné, 2 = plus de vies */
     bool finished;       /* vrai 2,5 s après la victoire : l'appli peut changer d'écran */
     float time;          /* temps de jeu du niveau (s), arrêté à la victoire */
@@ -205,6 +207,10 @@ void game_set_lives(int n);          /* vies par niveau pour les prochains game_
 void game_set_quality(int q);        /* 0 basse, 1 moyenne, 2 haute (ciel, textures) */
 int  game_quality(void);
 void game_update(Game *g, const Input *in, float dt);
+void game_update2(Game *g, const Input *in, const Input *in2, float dt);      /* 2 joueurs : in2 pilote le deuxième héros (si game_set_players(2)) */
+void game_set_players(int n);                  /* 1 ou 2 : s'applique au prochain game_init */
+void game_set_skin2(int i);                    /* héros en blocs du joueur 2 */
+void game_set_character2(const Mesh *m);       /* ou personnage importé (NULL = héros en blocs) */
 void game_draw(Game *g);     /* scène + HUD, SANS gfx_end (l'appli ajoute ses surcouches) */
 void game_render(Game *g);   /* game_draw + gfx_end */   /* dessine via l'API gfx_* ci-dessous */
 
@@ -276,11 +282,14 @@ typedef struct {
     float ax, ay;                /* axes précédents (fronts du menu) */
     const SceneData *sc;
     Game game;
+    int players;                 /* 1 ou 2 (Wii / Wii U : choix sur l'écran titre, haut / bas) */
     int storyLv; bool storyOut;  /* écran 5 : texte avant / après le niveau storyLv */
 } App;
 
 void app_init(App *a, int startLevel);          /* startLevel < 0 : écran titre */
 void app_update(App *a, const Input *in, float dt);
+void app_update2(App *a, const Input *in, const Input *in2, float dt);   /* in2 : 2e manette (mode 2 joueurs) */
+void app_set_multi(bool available);                                      /* la plateforme gère 2 manettes : l'écran titre propose « 2 JOUEURS » */
 void app_render(App *a);
 
 #define PS_PLAYER_W 0.8f

@@ -62,9 +62,11 @@ static const Skin SKINS[] = {
     { "ROBOT",  0x4A5868, 0x8FA3B8, 0xC8D4E0, 0x40E0F0 },
 };
 #define N_SKINS ((int)(sizeof SKINS / sizeof SKINS[0]))
-static int s_skin;
+static int s_skin, s_skin2 = 1, s_players = 1;
 int game_skin_count(void) { return N_SKINS; }
 const char *game_skin_name(int i) { return SKINS[(i % N_SKINS + N_SKINS) % N_SKINS].name; }
+void game_set_players(int n) { s_players = n >= 2 ? 2 : 1; }
+void game_set_skin2(int i) { s_skin2 = (i % N_SKINS + N_SKINS) % N_SKINS; }
 void game_set_skin(int i) { s_skin = (i % N_SKINS + N_SKINS) % N_SKINS; }
 void game_skin_colors(int i, uint32_t *legs, uint32_t *body, uint32_t *head, uint32_t *nose) {
     const Skin *k = &SKINS[(i % N_SKINS + N_SKINS) % N_SKINS];
@@ -76,6 +78,8 @@ void game_set_ghost(const Vec3 *pos, float yaw, bool on) { s_gOn = on && pos; if
 
 static const Mesh *s_cmesh;                                       /* personnage importé choisi (NULL : héros en blocs) */
 void game_set_character(const Mesh *m) { s_cmesh = m; }
+static const Mesh *s_cmesh2;
+void game_set_character2(const Mesh *m) { s_cmesh2 = m; }
 
 /* Squelette automatique : fait pivoter jambes et bras autour de l'axe X (hanche / épaule).
  * phase : balancement de la marche ; amp : 0 (immobile) à 1 (course) ; air : pose de saut. */
@@ -104,14 +108,17 @@ void game_set_lives(int n) { s_lives0 = n < 0 ? 0 : (n > 9 ? 9 : n); }
 
 static void respawn(Game *g) {
     g->p.pos = g->respawnPos;
+    if (g->pass2) g->p.pos.x += 1.0f;                                /* le joueur 2 apparaît à côté */
     g->p.vel = v3(0, 0, 0);
     g->p.onGround = false;
     g->p.coyote = 0;
     g->p.airJumps = 1;
     for (int i = 0; i < PS_MAX_CRUMBLES; i++) g->cr[i] = 0;
-    g->boostT = 0; g->portalCD = 0;
+    g->p.boostT = 0; g->p.portalCD = 0;
     g->p.wallT = 0; g->p.wjT = 0;
 }
+
+static void swap_players(Game *g) { Player t = g->p; g->p = g->p2; g->p2 = t; g->pass2 = !g->pass2; }
 
 /* ---------- caméra ---------- */
 static bool ray_aabb(Vec3 o, Vec3 d, Vec3 c, Vec3 h, float *tout) {
@@ -143,26 +150,35 @@ static void update_camera(Game *g, const Input *in, float dt, bool snap) {
     if (g->camDist < 3.0f) g->camDist = 3.0f;
     if (g->camDist > 22.0f) g->camDist = 22.0f;
 
-    float speed = sqrtf(p->vel.x * p->vel.x + p->vel.z * p->vel.z);
+    /* 2 joueurs : la caméra suit le milieu des deux héros et recule quand ils s'éloignent */
+    Vec3 fpos = p->pos, fvel = p->vel; float extra = 0.0f; bool fground = p->onGround;
+    if (g->two) {
+        const Player *q = &g->p2; float ex = q->pos.x - p->pos.x, ez = q->pos.z - p->pos.z;
+        fpos = v3((p->pos.x + q->pos.x) * 0.5f, (p->pos.y + q->pos.y) * 0.5f, (p->pos.z + q->pos.z) * 0.5f);
+        fvel = v3((p->vel.x + q->vel.x) * 0.5f, 0, (p->vel.z + q->vel.z) * 0.5f);
+        extra = sqrtf(ex * ex + ez * ez) * 0.6f + fabsf(q->pos.y - p->pos.y) * 0.4f; if (extra > 10.0f) extra = 10.0f;
+        fground = p->onGround || q->onGround;
+    }
+    float speed = sqrtf(fvel.x * fvel.x + fvel.z * fvel.z);
 
     /* Recentrage automatique derrière le joueur quand il avance sans toucher à la caméra */
     if (sc->camAuto && !manual && speed > 2.5f) {
-        float d = wrap_pi(atan2f(p->vel.x, -p->vel.z) - g->camYaw);
+        float d = wrap_pi(atan2f(fvel.x, -fvel.z) - g->camYaw);
         if (fabsf(d) < 1.75f) g->camYaw += d * fminf(1.0f, 1.3f * dt);
     }
 
     /* Cible : suit le joueur, avec un décalage vers l'avant et un suivi vertical amorti */
-    float ty = p->pos.y + 1.2f;
-    float ky = p->onGround ? 9.0f : 3.5f;
+    float ty = fpos.y + 1.2f;
+    float ky = fground ? 9.0f : 3.5f;
     if (snap) g->camTy = ty; else g->camTy += (ty - g->camTy) * fminf(1.0f, ky * dt);
-    Vec3 tgt = v3(p->pos.x + p->vel.x * 0.10f, g->camTy, p->pos.z + p->vel.z * 0.10f);
+    Vec3 tgt = v3(fpos.x + fvel.x * 0.10f, g->camTy, fpos.z + fvel.z * 0.10f);
 
     float cp = cosf(g->camPitch), sp = sinf(g->camPitch);
     float sy = sinf(g->camYaw), cy = cosf(g->camYaw);
     Vec3 back = v3(-sy * cp, sp, cy * cp);                 /* direction cible -> caméra (norme 1) */
 
     /* Collision : on rapproche la caméra si une plateforme s'interpose */
-    float want = g->camDist, hit = want;
+    float want = g->camDist + extra, hit = want;
     for (int i = 0; i < solid_count(g); i++) {
         SceneBox b = solid(g, i);
         Vec3 h = v3(b.size.x * 0.5f + 0.3f, b.size.y * 0.5f + 0.3f, b.size.z * 0.5f + 0.3f);
@@ -188,6 +204,7 @@ void game_init(Game *g, const SceneData *sc) {
     g->respawnPos = sc->start;
     g->cpIdx = -1;
     respawn(g);
+    if (s_players == 2) { g->two = true; g->p2 = g->p; swap_players(g); respawn(g); swap_players(g); }       /* joueur 2 : même départ, un pas à droite */
     for (int i = 0; i < sc->nenemies && i < PS_MAX_ENEMIES; i++) {
         g->en[i].pos = sc->enemies[i].pos;
         g->en[i].alive = true;
@@ -286,8 +303,8 @@ static void update_particles(Game *g, float dt) {
 }
 
 /* Hauteur du sol sous le joueur (pour l'ombre) ; retourne false si rien dessous */
-static bool ground_below(Game *g, float *out) {
-    const Player *p = &g->p; float best = -1e9f; bool found = false;
+static bool ground_below(const Game *g, const Player *p, float *out) {
+    float best = -1e9f; bool found = false;
     for (int i = 0; i < solid_count(g); i++) {
         SceneBox b = solid(g, i);
         float top = b.pos.y + b.size.y * 0.5f;
@@ -297,9 +314,10 @@ static bool ground_below(Game *g, float *out) {
     *out = best; return found;
 }
 
-void game_update(Game *g, const Input *in, float dt) {
+static void player_pass(Game *g, const Input *in, float dt, bool primary);
+void game_update(Game *g, const Input *in, float dt) { game_update2(g, in, 0, dt); }
+void game_update2(Game *g, const Input *in, const Input *in2, float dt) {
     const SceneData *sc = g->sc;
-    Player *p = &g->p;
     g->t += dt;
 
     update_particles(g, dt);
@@ -316,22 +334,39 @@ void game_update(Game *g, const Input *in, float dt) {
         return;
     }
     if (g->state == 2) { g->stateT += dt; update_camera(g, in, dt, false); return; }          /* plus de vies : l'appli propose de recommencer */
-    if (in->reset) respawn(g);
     g->time += dt;
     if (g->tSpeed > 0) g->tSpeed -= dt;
     if (g->tJump > 0) g->tJump -= dt;
     if (g->tShield > 0) g->tShield -= dt;
+    player_pass(g, in, dt, true);
+    if (g->two && g->state == 0) {                                   /* joueur 2 : même physique, entrées de la 2e manette */
+        static const Input idle;
+        swap_players(g); player_pass(g, in2 ? in2 : &idle, dt, false); swap_players(g);
+        float ex = g->p2.pos.x - g->p.pos.x, ez = g->p2.pos.z - g->p.pos.z;
+        if (ex * ex + ez * ez > 22.0f * 22.0f || fabsf(g->p2.pos.y - g->p.pos.y) > 16.0f) {      /* trop loin : le joueur 2 rejoint le 1 */
+            g->p2.pos = v3(g->p.pos.x + 1.0f, g->p.pos.y, g->p.pos.z); g->p2.vel = v3(0, 0, 0);
+        }
+    }
+    update_camera(g, in, dt, false);
+}
+
+/* Un joueur : déplacement, collisions, objets. primary = vrai pour le joueur 1 qui fait aussi avancer le monde (minuteries, boss) */
+static void player_pass(Game *g, const Input *in, float dt, bool primary) {
+    const SceneData *sc = g->sc;
+    Player *p = &g->p;
+    if (in->reset) respawn(g);
 
     /* Plateformes mobiles : on emporte le joueur s'il se tient dessus */
     for (int m = 0; m < n_movers(g); m++) {
-        Vec3 np = mover_pos(sc, m, g->t), old = g->mpos[m];
+        Vec3 np, old;
+        if (primary) { np = mover_pos(sc, m, g->t); old = g->mpos[m]; g->mprev[m] = old; } else { np = g->mpos[m]; old = g->mprev[m]; }
         const SceneMover *mv = &sc->movers[m];
         float top = old.y + mv->size.y * 0.5f;
         if (p->onGround && fabsf(p->pos.y - top) < 0.1f &&
             fabsf(p->pos.x - old.x) < mv->size.x * 0.5f + PS_PLAYER_W * 0.5f &&
             fabsf(p->pos.z - old.z) < mv->size.z * 0.5f + PS_PLAYER_W * 0.5f)
             p->pos = v3add(p->pos, v3sub(np, old));
-        g->mpos[m] = np;
+        if (primary) g->mpos[m] = np;
     }
 
     /* Déplacement relatif à la caméra */
@@ -340,10 +375,10 @@ void game_update(Game *g, const Input *in, float dt) {
     Vec3 wish = v3add(v3mul(F, in->ly), v3mul(R, in->lx));
     float mag = sqrtf(v3dot(wish, wish));
     if (mag > 1.0f) wish = v3mul(wish, 1.0f / mag);
-    if (g->boostT > 0) g->boostT -= dt;
-    if (g->portalCD > 0) g->portalCD -= dt;
+    if (p->boostT > 0) p->boostT -= dt;
+    if (p->portalCD > 0) p->portalCD -= dt;
     Vec3 target = v3mul(wish, RUN_SPEED * (g->tSpeed > 0 ? 1.5f : 1.0f));
-    if (g->boostT > 0) target = v3add(target, v3mul(g->boostDir, BOOST_SPEED * (g->boostT / 0.7f)));
+    if (p->boostT > 0) target = v3add(target, v3mul(p->boostDir, BOOST_SPEED * (p->boostT / 0.7f)));
     if (p->wjT > 0) p->wjT -= dt;
     if (p->wallT > 0) p->wallT -= dt;
     float acc = (p->onGround ? 55.0f : (p->wjT > 0 ? 7.0f : 22.0f)) * dt;
@@ -421,15 +456,15 @@ void game_update(Game *g, const Input *in, float dt) {
         float bx = p->pos.x - sc->boosts[i].pos.x, bz = p->pos.z - sc->boosts[i].pos.z, by = p->pos.y - sc->boosts[i].pos.y;
         if (bx * bx + bz * bz < 0.75f * 0.75f && by > -0.3f && by < 0.5f) {
             float yr = sc->boosts[i].a * DEG2RAD;
-            if (g->boostT < 0.3f) { burst(g, p->pos, 6, 0x60E8FF, 3.0f, 1.0f); audio_play(SFX_SPRING); }
-            g->boostDir = v3(sinf(yr), 0, -cosf(yr)); g->boostT = 0.7f;
-            p->vel.x = g->boostDir.x * BOOST_SPEED; p->vel.z = g->boostDir.z * BOOST_SPEED;          /* coup de fouet immédiat */
+            if (p->boostT < 0.3f) { burst(g, p->pos, 6, 0x60E8FF, 3.0f, 1.0f); audio_play(SFX_SPRING); }
+            p->boostDir = v3(sinf(yr), 0, -cosf(yr)); p->boostT = 0.7f;
+            p->vel.x = p->boostDir.x * BOOST_SPEED; p->vel.z = p->boostDir.z * BOOST_SPEED;          /* coup de fouet immédiat */
             if (p->onGround) { p->vel.y = 4.0f; p->onGround = false; p->cutOk = false; }
         }
     }
 
     /* Portails : deux portails de même numéro sont reliés */
-    for (int i = 0; i < sc->nportals && i < PS_MAX_PORTALS && g->portalCD <= 0; i++) {
+    for (int i = 0; i < sc->nportals && i < PS_MAX_PORTALS && p->portalCD <= 0; i++) {
         float qx = p->pos.x - sc->portals[i].pos.x, qz = p->pos.z - sc->portals[i].pos.z, qy = p->pos.y - sc->portals[i].pos.y;
         if (qx * qx + qz * qz < 0.8f * 0.8f && qy > -0.5f && qy < 2.0f) {
             for (int j = 0; j < sc->nportals && j < PS_MAX_PORTALS; j++) {
@@ -437,7 +472,7 @@ void game_update(Game *g, const Input *in, float dt) {
                 burst(g, p->pos, 8, 0xD890FF, 2.5f, 2.0f);
                 p->pos = sc->portals[j].pos; p->pos.y += 0.05f;
                 burst(g, p->pos, 8, 0xD890FF, 2.5f, 2.0f);
-                g->portalCD = 0.9f; audio_play(SFX_CHECK);
+                p->portalCD = 0.9f; audio_play(SFX_CHECK);
                 break;
             }
             break;
@@ -452,12 +487,14 @@ void game_update(Game *g, const Input *in, float dt) {
                   fabsf(p->pos.x - cb->pos.x) <= cb->size.x * 0.5f + PS_PLAYER_W * 0.5f &&
                   fabsf(p->pos.z - cb->pos.z) <= cb->size.z * 0.5f + PS_PLAYER_W * 0.5f;
         if (g->cr[i] == 0.0f && on) { g->cr[i] = 0.0001f; burst(g, v3(cb->pos.x, top, cb->pos.z), 4, 0xC8A878, 1.5f, 1.0f); }
-        if (g->cr[i] > 0.0f) {
+        if (g->cr[i] > 0.0f && primary) {                                  /* la minuterie n'avance qu'une fois par image */
             g->cr[i] += dt;
             if (g->cr[i] >= CRUMBLE_BACK) {
-                bool inside = fabsf(p->pos.x - cb->pos.x) <= cb->size.x * 0.5f + PS_PLAYER_W * 0.5f &&
-                              fabsf(p->pos.z - cb->pos.z) <= cb->size.z * 0.5f + PS_PLAYER_W * 0.5f &&
-                              p->pos.y > cb->pos.y - cb->size.y * 0.5f - PS_PLAYER_H && p->pos.y < top + 0.1f;
+                #define CR_INSIDE(pp) (fabsf((pp)->pos.x - cb->pos.x) <= cb->size.x * 0.5f + PS_PLAYER_W * 0.5f && \
+                                       fabsf((pp)->pos.z - cb->pos.z) <= cb->size.z * 0.5f + PS_PLAYER_W * 0.5f && \
+                                       (pp)->pos.y > cb->pos.y - cb->size.y * 0.5f - PS_PLAYER_H && (pp)->pos.y < top + 0.1f)
+                bool inside = CR_INSIDE(p) || (g->two && CR_INSIDE(&g->p2));
+                #undef CR_INSIDE
                 g->cr[i] = inside ? CRUMBLE_BACK - 0.05f : 0.0f;          /* attend que le joueur soit parti */
             }
         }
@@ -506,10 +543,13 @@ void game_update(Game *g, const Input *in, float dt) {
         BossState *b = &g->boss[i]; const SceneBoss *sb = &sc->bosses[i];
         if (!b->alive) continue;
         bossAlive = true;
+        if (primary) {                                                     /* le boss avance une fois par image, vers le héros le plus proche */
         b->t += dt; if (b->hit > 0) b->hit -= dt;
+        const Player *tp = p;
+        if (g->two) { float d1 = (p->pos.x - b->pos.x) * (p->pos.x - b->pos.x) + (p->pos.z - b->pos.z) * (p->pos.z - b->pos.z), d2 = (g->p2.pos.x - b->pos.x) * (g->p2.pos.x - b->pos.x) + (g->p2.pos.z - b->pos.z) * (g->p2.pos.z - b->pos.z); if (d2 < d1) tp = &g->p2; }
         float rx = sb->range.x > 0.5f ? sb->range.x : 6.0f, rz = sb->range.z > 0.5f ? sb->range.z : 6.0f;
         float spd = 1.6f + (float)(sb->hp - b->hp) * 0.8f;
-        float dx = p->pos.x - b->pos.x, dz = p->pos.z - b->pos.z, dl = sqrtf(dx * dx + dz * dz);
+        float dx = tp->pos.x - b->pos.x, dz = tp->pos.z - b->pos.z, dl = sqrtf(dx * dx + dz * dz);
         if (dl > 0.3f && b->hit <= 0.3f) { b->pos.x += dx / dl * spd * dt; b->pos.z += dz / dl * spd * dt; }
         if (b->pos.x < sb->pos.x - rx) b->pos.x = sb->pos.x - rx;
         if (b->pos.x > sb->pos.x + rx) b->pos.x = sb->pos.x + rx;
@@ -517,6 +557,7 @@ void game_update(Game *g, const Input *in, float dt) {
         if (b->pos.z > sb->pos.z + rz) b->pos.z = sb->pos.z + rz;
         b->vy += GRAVITY * dt; b->pos.y += b->vy * dt;                        /* petits bonds réguliers : impossible de l'attendre sans bouger */
         if (b->pos.y <= sb->pos.y) { b->pos.y = sb->pos.y; b->vy = 0; b->hopT += dt; if (b->hopT > 2.4f) { b->hopT = 0; b->vy = 8.0f; } }
+        }
         SceneBox bb = { v3(b->pos.x, b->pos.y + 1.0f, b->pos.z), v3(2.0f, 2.0f, 2.0f), 0 };
         if (overlap_box(p->pos, &bb)) {
             if (p->vel.y < 0 && p->pos.y > b->pos.y + 1.5f) {
@@ -536,7 +577,6 @@ void game_update(Game *g, const Input *in, float dt) {
         if (gx * gx + gz * gz < 1.4f * 1.4f && gy > -1.0f && gy < 3.5f) { g->state = 1; g->stateT = 0; audio_play(SFX_WIN); }
     }
 
-    update_camera(g, in, dt, false);
 }
 
 /* ---------------------------------------------------------------- ciel et textures (communs à toutes les plateformes) */
@@ -635,9 +675,45 @@ static void draw_decor(const Game *g) {                                      /* 
     }
 }
 
+static void draw_player(const Game *g, const Player *p, int skin, const Mesh *cm) {
+    /* Ombre ronde (carrée ici) sous le joueur : repère de hauteur indispensable en 3D */
+    { float gy;
+      if (ground_below(g, p, &gy)) {
+          float h = p->pos.y - gy; if (h < 0) h = 0;
+          float sz = 0.95f - (h > 6.0f ? 6.0f : h) * 0.09f;
+          gfx_draw_box(v3(p->pos.x, gy + 0.03f, p->pos.z), v3(sz, 0.02f, sz), 0x25301F);
+      } }
+
+    /* Joueur : personnage importé, sinon blocs animés (jambes, bras, tête, "nez" indiquant la direction) */
+    if (cm && cm->ntris > 0) {
+        if (cm->part) {                                           /* personnage animé par le squelette automatique */
+            static MeshTri pose[PS_MAX_TRIS];
+            float spd = sqrtf(p->vel.x * p->vel.x + p->vel.z * p->vel.z) / RUN_SPEED;
+            Mesh tm = { pose, 0, 0, 0, 0 };
+            tm.ntris = game_pose(cm, p->walk, p->onGround ? (spd > 1.0f ? 1.0f : spd) : 0.0f, !p->onGround, pose);
+            gfx_draw_mesh(&tm, v3(p->pos.x, p->pos.y + (p->onGround ? fabsf(sinf(p->walk)) * 0.04f * (spd > 1.0f ? 1.0f : spd) : 0.0f), p->pos.z), p->yaw);
+        } else gfx_draw_mesh(cm, p->pos, p->yaw);
+    } else {
+        float sy = sinf(p->yaw), cy = cosf(p->yaw);               /* avant = (sy, -cy), droite = (cy, sy) */
+        float sw = sinf(p->walk), bob = p->onGround ? fabsf(sw) * 0.05f : 0.0f;
+        float air = p->onGround ? 0.0f : 1.0f;
+        float lsw = p->onGround ? sw * 0.28f : 0.22f * air, asw = p->onGround ? -sw * 0.25f : -0.18f;
+        Vec3 P = p->pos;
+        const Skin *sk = &SKINS[skin];
+        #define PART(a_rx, a_fw, a_h, a_sx, a_sy, a_sz, a_col) gfx_draw_box(v3(P.x + cy * (a_rx) + sy * (a_fw), P.y + (a_h) + bob, P.z + sy * (a_rx) - cy * (a_fw)), v3(a_sx, a_sy, a_sz), a_col)
+        PART(-0.2f,  lsw, 0.22f, 0.3f, 0.44f, 0.3f, sk->legs);     /* jambes */
+        PART( 0.2f, -lsw, 0.22f, 0.3f, 0.44f, 0.3f, sk->legs);
+        PART(0.0f, 0.0f, 0.78f, 0.8f, 0.68f, 0.7f, sk->body);       /* torse */
+        PART(-0.52f,  asw, 0.78f, 0.2f, 0.6f, 0.22f, sk->body);    /* bras */
+        PART( 0.52f, -asw, 0.78f, 0.2f, 0.6f, 0.22f, sk->body);
+        PART(0.0f, 0.0f, 1.42f, 0.6f, 0.6f, 0.6f, sk->head);        /* tête */
+        PART(0.0f, 0.38f, 1.42f, 0.2f, 0.2f, 0.2f, sk->nose);       /* nez */
+        #undef PART
+    }
+}
+
 void game_draw(Game *g) {
     const SceneData *sc = g->sc;
-    Player *p = &g->p;
 
     gfx_begin(sc->sky, g->camEye, g->camTgt, g->camFov);
     draw_sky(g);
@@ -747,41 +823,8 @@ void game_draw(Game *g) {
         gfx_draw_box(v3(gl.x + 0.55f, gl.y + 2.6f, gl.z), v3(0.9f, 0.6f, 0.06f), 0x30C050);
     }
 
-    /* Ombre ronde (carrée ici) sous le joueur : repère de hauteur indispensable en 3D */
-    { float gy;
-      if (ground_below(g, &gy)) {
-          float h = p->pos.y - gy; if (h < 0) h = 0;
-          float sz = 0.95f - (h > 6.0f ? 6.0f : h) * 0.09f;
-          gfx_draw_box(v3(p->pos.x, gy + 0.03f, p->pos.z), v3(sz, 0.02f, sz), 0x25301F);
-      } }
-
-    /* Joueur : personnage importé, sinon blocs animés (jambes, bras, tête, "nez" indiquant la direction) */
-    const Mesh *cm = s_cmesh ? s_cmesh : sc->character;
-    if (cm && cm->ntris > 0) {
-        if (cm->part) {                                           /* personnage animé par le squelette automatique */
-            static MeshTri pose[PS_MAX_TRIS];
-            float spd = sqrtf(p->vel.x * p->vel.x + p->vel.z * p->vel.z) / RUN_SPEED;
-            Mesh tm = { pose, 0, 0, 0, 0 };
-            tm.ntris = game_pose(cm, p->walk, p->onGround ? (spd > 1.0f ? 1.0f : spd) : 0.0f, !p->onGround, pose);
-            gfx_draw_mesh(&tm, v3(p->pos.x, p->pos.y + (p->onGround ? fabsf(sinf(p->walk)) * 0.04f * (spd > 1.0f ? 1.0f : spd) : 0.0f), p->pos.z), p->yaw);
-        } else gfx_draw_mesh(cm, p->pos, p->yaw);
-    } else {
-        float sy = sinf(p->yaw), cy = cosf(p->yaw);               /* avant = (sy, -cy), droite = (cy, sy) */
-        float sw = sinf(p->walk), bob = p->onGround ? fabsf(sw) * 0.05f : 0.0f;
-        float air = p->onGround ? 0.0f : 1.0f;
-        float lsw = p->onGround ? sw * 0.28f : 0.22f * air, asw = p->onGround ? -sw * 0.25f : -0.18f;
-        Vec3 P = p->pos;
-        const Skin *sk = &SKINS[s_skin];
-        #define PART(a_rx, a_fw, a_h, a_sx, a_sy, a_sz, a_col) gfx_draw_box(v3(P.x + cy * (a_rx) + sy * (a_fw), P.y + (a_h) + bob, P.z + sy * (a_rx) - cy * (a_fw)), v3(a_sx, a_sy, a_sz), a_col)
-        PART(-0.2f,  lsw, 0.22f, 0.3f, 0.44f, 0.3f, sk->legs);     /* jambes */
-        PART( 0.2f, -lsw, 0.22f, 0.3f, 0.44f, 0.3f, sk->legs);
-        PART(0.0f, 0.0f, 0.78f, 0.8f, 0.68f, 0.7f, sk->body);       /* torse */
-        PART(-0.52f,  asw, 0.78f, 0.2f, 0.6f, 0.22f, sk->body);    /* bras */
-        PART( 0.52f, -asw, 0.78f, 0.2f, 0.6f, 0.22f, sk->body);
-        PART(0.0f, 0.0f, 1.42f, 0.6f, 0.6f, 0.6f, sk->head);        /* tête */
-        PART(0.0f, 0.38f, 1.42f, 0.2f, 0.2f, 0.2f, sk->nose);       /* nez */
-        #undef PART
-    }
+    draw_player(g, &g->p, s_skin, s_cmesh ? s_cmesh : sc->character);
+    if (g->two) draw_player(g, &g->p2, s_skin2, s_cmesh2);
 
     if (s_gOn) {                                                  /* fantôme : héros pâle qui rejoue le meilleur temps */
         float sy = sinf(s_gYaw), cy = cosf(s_gYaw), sw = sinf(g->t * 9.0f) * 0.25f;
