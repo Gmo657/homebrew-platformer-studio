@@ -35,6 +35,7 @@ static inline float ps_shade(Vec3 n) {
 #define PS_MAX_CRUMBLES 32
 #define PS_MAX_BOOSTS   32
 #define PS_MAX_PORTALS  32
+#define PS_MAX_POWERS   24
 #define PS_MAX_KEYS     16
 #define PS_MAX_DOORS    16
 #define PS_MAX_HAZARDS  128
@@ -71,6 +72,7 @@ typedef struct {
     const SceneThing *portals;  int nportals;      /* portails (deux par numéro de paire) */
     const ScenePoint *keys;     int nkeys;         /* clés : toutes ramassées -> les portes s'ouvrent */
     const SceneBox *doors;      int ndoors;
+    const SceneThing *powers;   int npowers;       /* pouvoirs à ramasser : link = 1 vitesse, 2 grand saut, 3 bouclier, 4 coeur (+1 vie) */
     const Mesh *character;      /* NULL = joueur en blocs */
     float camDist, camPitch, camFov;   /* distance, inclinaison (degrés), champ de vision (degrés) */
     bool camAuto;                      /* recentrage automatique derrière le joueur */
@@ -86,6 +88,7 @@ typedef struct {
     bool timer;                                                      /* chronomètre et records activés par défaut */
     bool ordered;                                                    /* niveaux à faire dans l'ordre (le suivant se débloque) */
     const char *endTitle, *endText;                                  /* écran de fin ; endText : lignes séparées par '|' */
+    int lives;                                                       /* vies par niveau (0 = illimitées) */
 } GameMeta;
 
 const GameMeta  *game_meta(void);
@@ -170,8 +173,11 @@ typedef struct {
     float boostT, portalCD; Vec3 boostDir;
     bool keyGot[PS_MAX_KEYS]; int keys;
     bool doorsOpened;
+    bool powerGot[PS_MAX_POWERS];
+    float tSpeed, tJump, tShield;   /* durées restantes des pouvoirs (s) */
+    int lives;                  /* vies restantes (0 = illimitées) */
     Vec3 mpos[PS_MAX_MOVERS];   /* position courante des plateformes mobiles */
-    int state;           /* 0 = jeu, 1 = niveau gagné */
+    int state;           /* 0 = jeu, 1 = niveau gagné, 2 = plus de vies */
     bool finished;       /* vrai 2,5 s après la victoire : l'appli peut changer d'écran */
     float time;          /* temps de jeu du niveau (s), arrêté à la victoire */
     float stateT;
@@ -184,6 +190,9 @@ typedef struct {
 } Game;
 
 void game_init(Game *g, const SceneData *sc);
+void game_set_lives(int n);          /* vies par niveau pour les prochains game_init (0 = illimitées) */
+void game_set_quality(int q);        /* 0 basse, 1 moyenne, 2 haute (ciel, textures) */
+int  game_quality(void);
 void game_update(Game *g, const Input *in, float dt);
 void game_draw(Game *g);     /* scène + HUD, SANS gfx_end (l'appli ajoute ses surcouches) */
 void game_render(Game *g);   /* game_draw + gfx_end */   /* dessine via l'API gfx_* ci-dessous */
@@ -233,13 +242,14 @@ void text_draw(int x, int y, int scale, const char *s, uint32_t color);
 int  text_width(const char *s, int scale);
 
 /* ---------- Menu tactile (écran du bas : 3DS, 320x240) ---------- */
-enum { UI_NONE, UI_PLAY, UI_CREDITS, UI_BACK, UI_PAUSE, UI_RESUME, UI_RESTART, UI_TIMER, UI_MENU, UI_NEXT, UI_PGPREV, UI_PGNEXT, UI_SKINPREV, UI_SKINNEXT, UI_LEVEL0 = 100 };
+enum { UI_NONE, UI_PLAY, UI_CREDITS, UI_BACK, UI_PAUSE, UI_RESUME, UI_RESTART, UI_TIMER, UI_QUALITY, UI_MENU, UI_NEXT, UI_PGPREV, UI_PGNEXT, UI_SKINPREV, UI_SKINNEXT, UI_LEVEL0 = 100 };
 typedef struct { short x, y, w, h; int id; const char *label; } UiBtn;
 #define UI_W 320
 #define UI_H 240
 
 typedef struct {
     int screen;                  /* 0 titre, 1 menu des niveaux, 2 jeu, 3 crédits, 4 fin du jeu */
+    int quality;                 /* qualité des effets (0..2) */
     int skin;                    /* personnage choisi (game_skin_*) */
     bool endPending;             /* le dernier niveau vient d'être terminé : afficher la fin */
     float t;

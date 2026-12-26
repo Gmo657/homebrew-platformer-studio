@@ -12,7 +12,7 @@
  * Active seulement si la plateforme définit PS_SAVE_DIR (3DS, Wii, Wii U, PC). Un échec d'écriture est sans conséquence. */
 #ifdef PS_SAVE_DIR
 #include <stdio.h>
-typedef struct { char magic[4]; int n; float best[PS_MAX_LEVELS]; unsigned char done[PS_MAX_LEVELS]; unsigned char timerPref; unsigned char full[PS_MAX_LEVELS]; unsigned char skin; } SaveData;   /* full, skin : ajoutés après coup, lus s'ils existent */
+typedef struct { char magic[4]; int n; float best[PS_MAX_LEVELS]; unsigned char done[PS_MAX_LEVELS]; unsigned char timerPref; unsigned char full[PS_MAX_LEVELS]; unsigned char skin; unsigned char quality; } SaveData;   /* full, skin : ajoutés après coup, lus s'ils existent */
 
 static void save_path(char *out, int cap) {
     const GameMeta *m = game_meta();
@@ -36,13 +36,14 @@ static void save_load(App *a) {
             a->best[i] = (d.best[i] > 0.0f && d.best[i] < 100000.0f) ? d.best[i] : 0.0f;
         }
     a->timerPref = d.timerPref <= 2 ? d.timerPref : 0;
+    if (got > offsetof(SaveData, quality) && d.quality <= 2) a->quality = d.quality;
     if (got > offsetof(SaveData, skin)) a->skin = d.skin < game_skin_count() + game_char_count() ? d.skin : a->skin;
     fclose(f);
 }
 static void save_store(const App *a) {
     char path[160]; save_path(path, sizeof path);
     SaveData d; memset(&d, 0, sizeof d);
-    d.magic[0] = 'H'; d.magic[1] = 'P'; d.magic[2] = 'S'; d.magic[3] = '2'; d.n = a->nlev; d.timerPref = a->timerPref; d.skin = (unsigned char)a->skin;
+    d.magic[0] = 'H'; d.magic[1] = 'P'; d.magic[2] = 'S'; d.magic[3] = '2'; d.n = a->nlev; d.timerPref = a->timerPref; d.skin = (unsigned char)a->skin; d.quality = (unsigned char)a->quality;
     for (int i = 0; i < a->nlev && i < PS_MAX_LEVELS; i++) { d.best[i] = a->best[i]; d.done[i] = a->done[i]; d.full[i] = a->full[i]; }
     FILE *f = fopen(path, "wb"); if (!f) return;
     fwrite(&d, sizeof d, 1, f); fclose(f);
@@ -224,6 +225,7 @@ static void set_timer(App *a) {
 
 void app_init(App *a, int startLevel) {
     memset(a, 0, sizeof *a);
+    a->quality = 1;
     audio_init();
     game_audio_setup();
     a->nlev = level_count();
@@ -232,6 +234,8 @@ void app_init(App *a, int startLevel) {
     if (game_char_count() > 0) a->skin = game_skin_count();          /* par défaut : le premier personnage importé */
     if (startLevel < 0) save_load(a);          /* progression : pas en mode « Ce niveau » de l'éditeur */
     apply_skin(a);
+    game_set_quality(a->quality);
+    game_set_lives(game_meta() ? game_meta()->lives : 0);
     set_timer(a);
     last_px = last_py = -2;
     if (startLevel >= 0 && startLevel < a->nlev) { a->direct = true; open_level(a, startLevel); }
@@ -273,7 +277,7 @@ void app_update(App *a, const Input *in_, float dt) {
         else if (u == UI_PGPREV && a->screen == 1) { a->sel -= 16; if (a->sel < 0) a->sel = 0; }
         else if (u == UI_PGNEXT && a->screen == 1) { a->sel += 16; if (a->sel >= a->nlev) a->sel = a->nlev - 1; }
         else if (u >= UI_LEVEL0 && a->screen == 1) { a->sel = u - UI_LEVEL0; lin.jumpPressed = true; }
-        else if (u >= UI_RESUME && u <= UI_MENU && a->paused) { a->pauseSel = u == UI_RESUME ? 0 : u == UI_RESTART ? 1 : u == UI_TIMER ? 2 : 3; lin.jumpPressed = true; }
+        else if (u >= UI_RESUME && u <= UI_MENU && a->paused) { a->pauseSel = u == UI_RESUME ? 0 : u == UI_RESTART ? 1 : u == UI_TIMER ? 2 : u == UI_QUALITY ? 3 : 4; lin.jumpPressed = true; }
     }
     a->t += dt;
     float h = in->lx + in->rx; if (h > 1) h = 1; if (h < -1) h = -1;
@@ -302,7 +306,7 @@ void app_update(App *a, const Input *in_, float dt) {
         else if (in->back) { a->screen = 0; }
     } else {                                                /* jeu */
         Game *g = &a->game;
-        int items = a->direct ? 3 : 4;
+        int items = a->direct ? 4 : 5;
         if (a->paused) {                                    /* menu pause : le jeu est figé */
             if (vy) a->pauseSel -= vy;
             if (a->pauseSel < 0) a->pauseSel = 0;
@@ -311,15 +315,20 @@ void app_update(App *a, const Input *in_, float dt) {
             if (in->start || in->back) pick = 0;
             else if (in->jumpPressed) pick = a->pauseSel;
             else if (in->click && in->px >= 100 && in->px < 300)
-                for (int i = 0; i < items; i++) if (in->py >= 90 + i * 24 && in->py < 110 + i * 24) { a->pauseSel = i; pick = i; }
+                for (int i = 0; i < items; i++) if (in->py >= 84 + i * 24 && in->py < 104 + i * 24) { a->pauseSel = i; pick = i; }
             if (pick == 0) a->paused = false;
             else if (pick == 1) { game_init(g, a->sc); a->paused = false; a->winSaved = false; a->newRecord = false; }
             else if (pick == 2) { a->timerPref = a->timerOn ? 2 : 1; set_timer(a); if (!a->direct) save_store(a); }     /* bascule du chrono (la pause reste ouverte) */
-            else if (pick == 3) { a->paused = false; go_menu(a); }
+            else if (pick == 3) { a->quality = (a->quality + 1) % 3; game_set_quality(a->quality); if (!a->direct) save_store(a); }   /* qualité : la pause reste ouverte */
+            else if (pick == 4) { a->paused = false; go_menu(a); }
             return;
         }
         if (in->start && g->state == 0 && !a->direct) { a->paused = true; a->pauseSel = 0; return; }
         if (in->start && g->state == 0 && a->direct) { a->paused = true; a->pauseSel = 0; return; }
+        if (g->state == 2) {                                /* plus de vies : recommencer le niveau ou retourner au menu */
+            if (in->start || in->jumpPressed) { game_init(g, a->sc); a->winSaved = false; a->newRecord = false; return; }
+            if (in->back && !a->direct) { go_menu(a); return; }
+        }
         game_update(g, in, dt);
         if (g->state == 1 && !a->winSaved) {                /* victoire : temps, record, progression */
             a->winSaved = true; a->newRecord = false;
@@ -609,15 +618,22 @@ static void draw_play_overlay(const App *a) {
         if (a->timerOn) text_center(146, 1, "START: CONTINUER", 0xBBD0FF, 0xFFFFFFFF);
         if (g->sc->ncoins > 0 && g->coins >= g->sc->ncoins) text_center(a->timerOn ? 134 : 92, 1, "TOUTES LES PIECES!", 0x60E8F8, 0x103040);
     }
+    if (g->state == 2) {
+        panel(90, 70, 220, 90);
+        text_center(82, 2, "PLUS DE VIES", 0xFF6070, 0x402000);
+        text_center(116, 1, "START: RECOMMENCER", 0xBBD0FF, 0xFFFFFFFF);
+        if (!a->direct) text_center(132, 1, "B: MENU", 0xBBD0FF, 0xFFFFFFFF);
+    }
     if (a->paused) {
-        panel(100, 54, 200, 136);
-        text_center(62, 2, "PAUSE", 0xFFE24A, 0x402000);
-        const char *names[4] = { "REPRENDRE", "RECOMMENCER", a->timerOn ? "CHRONO: OUI" : "CHRONO: NON", "MENU" };
-        int items = a->direct ? 3 : 4;
+        panel(100, 46, 200, 164);
+        text_center(54, 2, "PAUSE", 0xFFE24A, 0x402000);
+        static const char *qn[3] = { "QUALITE: BASSE", "QUALITE: MOYENNE", "QUALITE: HAUTE" };
+        const char *names[5] = { "REPRENDRE", "RECOMMENCER", a->timerOn ? "CHRONO: OUI" : "CHRONO: NON", qn[a->quality % 3], "MENU" };
+        int items = a->direct ? 4 : 5;
         for (int i = 0; i < items; i++) {
             bool on = i == a->pauseSel;
-            if (on) gfx_rect(110, 90 + i * 24, 180, 20, 0x2F6FDB);
-            text_center(96 + i * 24, 1, names[i], on ? 0xFFFFFF : 0xBBD0FF, 0xFFFFFFFF);
+            if (on) gfx_rect(110, 84 + i * 24, 180, 20, 0x2F6FDB);
+            text_center(90 + i * 24, 1, names[i], on ? 0xFFFFFF : 0xBBD0FF, 0xFFFFFFFF);
         }
     }
 }
@@ -641,10 +657,12 @@ int app_ui_buttons(const App *a, UiBtn *o, int max) {
         if (a->nlev > 16) { B(150, 208, 50, 26, UI_PGPREV, "<"); B(262, 208, 50, 26, UI_PGNEXT, ">"); }
         B(8, 208, 100, 26, UI_BACK, "RETOUR");
     } else if (a->paused) {
-        B(50, 34, 220, 40, UI_RESUME, "REPRENDRE"); B(50, 82, 220, 40, UI_RESTART, "RECOMMENCER");
-        B(50, 130, 220, 40, UI_TIMER, a->timerOn ? "CHRONO: OUI" : "CHRONO: NON");
-        if (!a->direct) B(50, 178, 220, 40, UI_MENU, "MENU");
+        static const char *qn[3] = { "QUALITE: BASSE", "QUALITE: MOYENNE", "QUALITE: HAUTE" };
+        B(50, 30, 220, 32, UI_RESUME, "REPRENDRE"); B(50, 68, 220, 32, UI_RESTART, "RECOMMENCER");
+        B(50, 106, 220, 32, UI_TIMER, a->timerOn ? "CHRONO: OUI" : "CHRONO: NON"); B(50, 144, 220, 32, UI_QUALITY, qn[a->quality % 3]);
+        if (!a->direct) B(50, 182, 220, 32, UI_MENU, "MENU");
     } else if (a->game.state == 1) B(50, 150, 220, 50, UI_NEXT, "CONTINUER");
+    else if (a->game.state == 2) B(50, 150, 220, 50, UI_NEXT, "RECOMMENCER");
     else B(50, 160, 220, 56, UI_PAUSE, "PAUSE");
     #undef B
     return n;
@@ -658,7 +676,7 @@ int app_ui_hit(const App *a, int x, int y) {
 
 unsigned app_ui_signature(const App *a) {
     unsigned s = (unsigned)a->screen * 3u + (a->paused ? 1u : 0u);
-    s = s * 31u + (unsigned)a->sel * 7u + (unsigned)a->pauseSel + (a->timerOn ? 101u : 0u) + (unsigned)a->nlev + (unsigned)a->skin * 13u;
+    s = s * 31u + (unsigned)a->sel * 7u + (unsigned)a->pauseSel + (a->timerOn ? 101u : 0u) + (unsigned)a->quality * 17u + (unsigned)a->nlev + (unsigned)a->skin * 13u;
     for (int i = 0; i < a->nlev; i++) s = s * 33u + (a->done[i] ? 1u : 0u) + (a->full[i] ? 2u : 0u) + (unsigned)(a->best[i] * 10.0f);
     if (a->screen == 2) s = s * 31u + (unsigned)a->game.coins * 5u + (unsigned)a->game.state * 11u + (a->timerOn && !a->paused ? (unsigned)(a->game.time * 10.0f) : 0u);
     return s;
@@ -721,10 +739,11 @@ void app_ui_draw(const App *a, void (*rect)(int, int, int, int, uint32_t)) {
             text_draw((UI_W - text_width(t, 3)) / 2, 90, 3, t, 0xBBD0FF);
         }
         if (a->game.state == 1) text_draw((UI_W - text_width("NIVEAU TERMINE", 2)) / 2, 122, 2, "NIVEAU TERMINE", 0x60FF80);
+        if (a->game.state == 2) text_draw((UI_W - text_width("PLUS DE VIES", 2)) / 2, 122, 2, "PLUS DE VIES", 0xFF6070);
     }
     for (int i = 0; i < n; i++) {
         const UiBtn *u = &b[i];
-        bool on = (u->id >= UI_LEVEL0 && u->id - UI_LEVEL0 == a->sel) || (a->paused && ((u->id == UI_RESUME && a->pauseSel == 0) || (u->id == UI_RESTART && a->pauseSel == 1) || (u->id == UI_TIMER && a->pauseSel == 2) || (u->id == UI_MENU && a->pauseSel == 3)));
+        bool on = (u->id >= UI_LEVEL0 && u->id - UI_LEVEL0 == a->sel) || (a->paused && ((u->id == UI_RESUME && a->pauseSel == 0) || (u->id == UI_RESTART && a->pauseSel == 1) || (u->id == UI_TIMER && a->pauseSel == 2) || (u->id == UI_QUALITY && a->pauseSel == 3) || (u->id == UI_MENU && a->pauseSel == 4)));
         bool lk = u->id >= UI_LEVEL0 && !unlocked(a, u->id - UI_LEVEL0);
         uint32_t fill = u->id >= UI_LEVEL0 ? (lk ? 0x3A4256 : t_sky[u->id - UI_LEVEL0]) : 0x2F6FDB;
         rect(u->x, u->y, u->w, u->h, on ? 0xFFE24A : 0x0A1426);

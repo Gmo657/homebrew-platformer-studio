@@ -12,6 +12,7 @@
 static SceneBox   s_boxes[PS_MAX_BOXES], s_hazards[PS_MAX_HAZARDS], s_crumbles[PS_MAX_CRUMBLES];
 static SceneThing s_boosts[PS_MAX_BOOSTS], s_portals[PS_MAX_PORTALS];
 static ScenePoint s_keys[PS_MAX_KEYS];
+static SceneThing s_powers[PS_MAX_POWERS];
 static SceneBox   s_doors[PS_MAX_DOORS];
 static ScenePoint s_coins[PS_MAX_COINS], s_cps[PS_MAX_CPS], s_springs[PS_MAX_SPRINGS];
 static SceneEnemy s_enemies[PS_MAX_ENEMIES];
@@ -63,7 +64,7 @@ static uint32_t hex(Cur *c) {
 static Vec3 vec(Cur *c) { float x = num(c), y = num(c), z = num(c); return v3(x, y, z); }
 
 bool scene_parse(const char *text, int len, SceneData *o) {
-    int nb = 0, nc = 0, ne = 0, ncp = 0, nm = 0, ns = 0, nh = 0, nt = 0, ncr = 0, nbo = 0, npo = 0, nk = 0, nd = 0;
+    int nb = 0, nc = 0, ne = 0, ncp = 0, nm = 0, ns = 0, nh = 0, nt = 0, ncr = 0, nbo = 0, npo = 0, nk = 0, nd = 0, npw = 0;
     o->name = "niveau"; o->sky = 0x7EC8F0; o->start = v3(0, 2, 0); o->hasGoal = false; o->goal = v3(0, 0, 0);
     o->camDist = 8.2f; o->camPitch = 24.0f; o->camFov = 60.0f; o->camAuto = true;
     s_name[0] = 0;
@@ -92,6 +93,9 @@ bool scene_parse(const char *text, int len, SceneData *o) {
             } else if (is(w, "boost")) {
                 SceneThing t; t.pos = vec(&c); t.a = num(&c); t.link = 0;
                 if (nbo < PS_MAX_BOOSTS) s_boosts[nbo++] = t;
+            } else if (is(w, "power")) {
+                SceneThing t; t.pos = vec(&c); t.a = 0; t.link = (int)num(&c);
+                if (npw < PS_MAX_POWERS) s_powers[npw++] = t;
             } else if (is(w, "portal")) {
                 SceneThing t; t.pos = vec(&c); t.a = 0; t.link = (int)num(&c);
                 if (npo < PS_MAX_PORTALS) s_portals[npo++] = t;
@@ -119,7 +123,7 @@ bool scene_parse(const char *text, int len, SceneData *o) {
     o->movers = s_movers; o->nmovers = nm; o->springs = s_springs; o->nsprings = ns;
     o->hazards = s_hazards; o->nhazards = nh;
     o->crumbles = s_crumbles; o->ncrumbles = ncr; o->boosts = s_boosts; o->nboosts = nbo; o->portals = s_portals; o->nportals = npo;
-    o->keys = s_keys; o->nkeys = nk; o->doors = s_doors; o->ndoors = nd;
+    o->keys = s_keys; o->nkeys = nk; o->doors = s_doors; o->ndoors = nd; o->powers = s_powers; o->npowers = npw;
     s_mesh.tris = s_tris; s_mesh.ntris = nt;
     o->character = nt > 0 ? &s_mesh : 0;
     return nb > 0 || nm > 0;

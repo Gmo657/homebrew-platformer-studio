@@ -115,7 +115,7 @@ def game_info(name):
         pp = os.path.join(pdir, "audio", "%s.pcm" % k)
         if str(k).isdigit() and os.path.isfile(pp):
             audio[k] = {"rate": int(m.get("rate", 32000)), "name": clean_text(m.get("name", "son"), 40), "n": os.path.getsize(pp) // 2}
-    return {"title": g["title"], "subtitle": g["subtitle"], "timer": g["timer"], "characters": chars_info(name), "ordered": g.get("ordered", True), "endtitle": g.get("endtitle", ""), "endtext": g.get("endtext", ""), "logo": g["logo"], "levels": levels, "audio": audio}
+    return {"title": g["title"], "subtitle": g["subtitle"], "timer": g["timer"], "characters": chars_info(name), "ordered": g.get("ordered", True), "lives": g.get("lives", 0), "endtitle": g.get("endtitle", ""), "endtext": g.get("endtext", ""), "logo": g["logo"], "levels": levels, "audio": audio}
 
 
 def set_game_fields(name, d):
@@ -126,6 +126,11 @@ def set_game_fields(name, d):
         g["subtitle"] = clean_text(d["subtitle"], 80)
     if "timer" in d:
         g["timer"] = bool(d["timer"])
+    if "lives" in d:
+        try:
+            g["lives"] = max(0, min(9, int(d["lives"])))
+        except (TypeError, ValueError):
+            pass
     if "ordered" in d:
         g["ordered"] = bool(d["ordered"])
     if "endtitle" in d:

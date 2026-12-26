@@ -2,6 +2,7 @@ title Demo Plateformes
 subtitle 16 niveaux - tous les objets du studio
 timer 1
 ordered 1
+lives 5
 endtitle FELICITATIONS !
 endtext VOUS AVEZ TERMINE TOUS LES NIVEAUX.|MERCI D'AVOIR JOUE !
 @level
@@ -89,6 +90,7 @@ sky 8FD3F7
 camera 8.5 24 60 1
 box 0 -0.5 -3 6 1 6 5DB04A
 start 0 0 -1.5
+power 2 0 -3 1
 mover 0 -0.3 -10 3 0.6 3 8A8AD0 0 0 2.5 0.9
 box 0 -0.5 -16 5 1 4 5DB04A
 coin 0 1.3 -16.8
@@ -304,6 +306,7 @@ sky CFE6FF
 camera 10 32 60 1
 box 0 -0.5 -3 6 1 6 9A9AA8
 start 0 0 -1.5
+power 2 0 -3 2
 box -1.8 0.6 -10.2 4 1 4 B98A56
 coin -1.8 2.4 -10.2
 box 0 1.7 -16.4 4 1 4 9A9AA8
@@ -375,6 +378,7 @@ sky F28C5A
 camera 9 28 60 1
 box 0 -0.5 -3 8 1 6 6B4A4A
 start 0 0 -1.5
+power 2 0 -3 3
 box 0 -0.5 -12.2 7 1 8 6B4A4A
 hazard 2 0 -12.2 3 0.4 3 D02020
 enemy -1.5 0 -12.2 0 0 2.5
@@ -409,6 +413,7 @@ start 0 0 -2
 coin -1.6 1.3 -4
 coin 0 1.3 -4
 coin 1.6 1.3 -4
+power 2.5 0 -4 4
 box 0 -0.5 -13.2 6 1 6 9A9AA8
 boost 0 0 -11.2 0
 box 0 -0.5 -26.7 7 1 8 5DB04A
