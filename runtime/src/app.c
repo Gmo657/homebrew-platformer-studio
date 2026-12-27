@@ -62,7 +62,110 @@ static void fmt_time(char *o, float t) {
     o[k++] = (char)('0' + m % 10); o[k++] = ':';
     o[k++] = (char)('0' + sec / 10); o[k++] = (char)('0' + sec % 10); o[k++] = '.'; o[k++] = (char)('0' + d % 10); o[k] = 0;
 }
+/* ---------- langue du jeu : le français est la langue d'origine, l'anglais est appliqué à l'affichage ----------
+ * La langue vient du jeu (réglage « Langue du jeu » de l'éditeur, ligne « lang » de game.txt) ; app_set_lang() la force.
+ * tr() remplace un texte entier ; text_width / text_draw / cat l'appliquent, donc tout le jeu est traduit sans autre changement. */
+static int s_lang = -1;
+void app_set_lang(int l) { s_lang = l < 0 ? -1 : (l ? 1 : 0); }
+int app_lang(void) { if (s_lang >= 0) return s_lang; const GameMeta *m = game_meta(); return m ? m->lang : 0; }
+static const struct { const char *fr, *en; } TR_TAB[] = {
+    { "APPUYEZ SUR START", "PRESS START" },
+    { "NOUVELLE PARTIE", "NEW GAME" },
+    { "COMBIEN DE JOUEURS ?", "HOW MANY PLAYERS?" },
+    { "1 JOUEUR", "1 PLAYER" },
+    { "2 JOUEURS", "2 PLAYERS" },
+    { "< > : CHOISIR   A : OK   B : RETOUR", "< > : SELECT   A : OK   B : BACK" },
+    { "ASSOCIEZ LES MANETTES", "ASSIGN THE CONTROLLERS" },
+    { "JOUEUR 1", "PLAYER 1" },
+    { "JOUEUR 2", "PLAYER 2" },
+    { "MANETTE ", "CONTROLLER " },
+    { "PRET !", "READY!" },
+    { "APPUYEZ SUR", "PRESS" },
+    { "A SUR VOTRE MANETTE", "A ON YOUR CONTROLLER" },
+    { "EN ATTENTE...", "WAITING..." },
+    { "PLUS TARD", "LATER" },
+    { "B : RETOUR", "B : BACK" },
+    { "JOUEUR 2 : CHOISISSEZ VOTRE PERSONNAGE", "PLAYER 2: CHOOSE YOUR CHARACTER" },
+    { "JOUEUR 1 : CHOISISSEZ VOTRE PERSONNAGE", "PLAYER 1: CHOOSE YOUR CHARACTER" },
+    { "CHOISISSEZ VOTRE PERSONNAGE", "CHOOSE YOUR CHARACTER" },
+    { "< > : CHANGER   A : OK   B : RETOUR", "< > : CHANGE   A : OK   B : BACK" },
+    { "FELICITATIONS !", "CONGRATULATIONS!" },
+    { "VOUS AVEZ TERMINE TOUS LES NIVEAUX.", "YOU FINISHED ALL THE LEVELS." },
+    { "MERCI D'AVOIR JOUE !", "THANKS FOR PLAYING!" },
+    { "NIVEAUX ", "LEVELS " },
+    { "   GEMMES ", "   GEMS " },
+    { "TEMPS TOTAL ", "TOTAL TIME " },
+    { "A: RETOUR AU TITRE", "A: BACK TO TITLE" },
+    { "A PROPOS", "ABOUT" },
+    { "CE JEU A ETE CREE AVEC", "THIS GAME WAS MADE WITH" },
+    { "EDITEUR 3D POUR 3DS, WII ET WII U", "3D EDITOR FOR 3DS, WII AND WII U" },
+    { "CREE PAR GMO657", "MADE BY GMO657" },
+    { "CODE ECRIT AVEC CLAUDE (ANTHROPIC)", "CODE WRITTEN WITH CLAUDE (ANTHROPIC)" },
+    { "MOTEUR C - DEVKITPRO - CITRO3D", "C ENGINE - DEVKITPRO - CITRO3D" },
+    { "LICENCE MIT - B: RETOUR", "MIT LICENSE - B: BACK" },
+    { "CHOISIR UN NIVEAU", "SELECT A LEVEL" },
+    { "MONDE ", "WORLD " },
+    { "MONDE", "WORLD" },
+    { "NIVEAU ", "LEVEL " },
+    { "BONUS : ", "BONUS: " },
+    { " GEMMES (VOUS : ", " GEMS (YOU: " },
+    { "TERMINEZ D'ABORD LE NIVEAU ", "LOCKED: FINISH LEVEL " },
+    { "TERMINES ", "COMPLETED " },
+    { "A: JOUER  B: RETOUR", "A: PLAY  B: BACK" },
+    { "A: CONTINUER", "A: CONTINUE" },
+    { "FANTOME", "GHOST" },
+    { "NIVEAU TERMINE", "LEVEL COMPLETE" },
+    { "TEMPS ", "TIME " },
+    { "START: CONTINUER", "START: CONTINUE" },
+    { "NOUVEAU RECORD!", "NEW RECORD!" },
+    { "RECORD ", "BEST " },
+    { "TOUTES LES PIECES!", "ALL COINS!" },
+    { "PLUS DE VIES", "NO LIVES LEFT" },
+    { "START: RECOMMENCER", "START: RETRY" },
+    { "QUALITE: BASSE", "QUALITY: LOW" },
+    { "QUALITE: MOYENNE", "QUALITY: MEDIUM" },
+    { "QUALITE: HAUTE", "QUALITY: HIGH" },
+    { "REPRENDRE", "RESUME" },
+    { "RECOMMENCER", "RESTART" },
+    { "CHRONO: OUI", "TIMER: ON" },
+    { "CHRONO: NON", "TIMER: OFF" },
+    { "JOUER", "PLAY" },
+    { "RETOUR", "BACK" },
+    { "CONTINUER", "CONTINUE" },
+    { "BRAVO !", "WELL DONE!" },
+    { "PREPAREZ-VOUS !", "GET READY!" },
+    { "JOUEURS", "PLAYERS" },
+    { "JOUEUR", "PLAYER" },
+    { "JOUEUR 1 : APPUYEZ SUR A", "PLAYER 1: PRESS A" },
+    { "JOUEUR 2 : APPUYEZ SUR A", "PLAYER 2: PRESS A" },
+    { "SUR VOTRE MANETTE", "ON YOUR CONTROLLER" },
+    { "JOUEUR 1 : PRET !", "PLAYER 1: READY!" },
+    { "PERSONNAGE", "CHARACTER" },
+    { "JEU", "GAME" },
+    { "TOUCHEZ UN BOUTON", "TOUCH A BUTTON" },
+    { "AVEC CLAUDE (ANTHROPIC)", "WITH CLAUDE (ANTHROPIC)" },
+    { "MOTEUR C - DEVKITPRO", "C ENGINE - DEVKITPRO" },
+    { "LICENCE MIT", "MIT LICENSE" },
+    { "PIECES ", "COINS " },
+    { "BLEU", "BLUE" },
+    { "ROUGE", "RED" },
+    { "VERT", "GREEN" },
+    { "JAUNE", "YELLOW" },
+    { "VIOLET", "PURPLE" },
+    { "ROSE", "PINK" },
+};
+static const char *tr(const char *s) {
+    if (app_lang() != 1 || !s) return s;
+    for (unsigned i = 0; i < sizeof TR_TAB / sizeof TR_TAB[0]; i++) {
+        const char *a = s, *b = TR_TAB[i].fr;
+        while (*a && *a == *b) { a++; b++; }
+        if (!*a && !*b) return TR_TAB[i].en;
+    }
+    return s;
+}
+
 static void cat(char *dst, int cap, const char *src) {
+    src = tr(src);
     int k = 0; while (dst[k]) k++;
     while (*src && k < cap - 1) dst[k++] = *src++;
     dst[k] = 0;
@@ -129,12 +232,13 @@ static int glyph_of(char c) {
     for (int i = 0; FONT_CHARS[i]; i++) if (FONT_CHARS[i] == c) return i;
     return -1;
 }
-int text_width(const char *s, int scale) { int n = 0; while (*s++) n++; return n ? n * 6 * scale - scale : 0; }
+int text_width(const char *s, int scale) { s = tr(s); int n = 0; while (*s++) n++; return n ? n * 6 * scale - scale : 0; }
 
 static void (*s_rect)(int, int, int, int, uint32_t);      /* destination des rectangles : NULL = écran principal (gfx_rect) */
 static void rect_(int x, int y, int w, int h, uint32_t c) { if (s_rect) s_rect(x, y, w, h, c); else gfx_rect(x, y, w, h, c); }
 
 void text_draw(int x, int y, int scale, const char *s, uint32_t color) {
+    s = tr(s);
     for (; *s; s++, x += 6 * scale) {
         int g = glyph_of(*s);
         if (g < 0) continue;
@@ -735,11 +839,11 @@ static void draw_ending(const App *a) {
     while (nl < 6 && next_line(&tx, ln, sizeof ln)) { text_center(y, ls, ln, 0xFFFFFF, 0x203060); y += ls * 7 + 6; nl++; }
     int nd = 0, ng = 0; float tot = 0; bool allT = true;
     for (int i = 0; i < a->nlev; i++) { nd += a->done[i]; ng += a->full[i]; if (a->best[i] > 0) tot += a->best[i]; else allT = false; }
-    char st[64]; int k = 0; const char *p0 = "NIVEAUX ";
+    char st[64]; int k = 0; const char *p0 = tr("NIVEAUX ");
     while (*p0) st[k++] = *p0++;
     if (nd >= 10) st[k++] = (char)('0' + nd / 10 % 10);
     st[k++] = (char)('0' + nd % 10); st[k++] = '/'; if (a->nlev >= 10) st[k++] = (char)('0' + a->nlev / 10 % 10);
-    st[k++] = (char)('0' + a->nlev % 10); p0 = "   GEMMES "; while (*p0) st[k++] = *p0++;
+    st[k++] = (char)('0' + a->nlev % 10); p0 = tr("   GEMMES "); while (*p0) st[k++] = *p0++;
     if (ng >= 10) st[k++] = (char)('0' + ng / 10 % 10);
     st[k++] = (char)('0' + ng % 10); st[k] = 0;
     text_center(132, 1, st, 0xBBD0FF, 0xFFFFFFFF);
@@ -786,7 +890,7 @@ static void draw_star(void (*r)(int, int, int, int, uint32_t), int x, int y, int
 static void draw_menu(const App *a) {
     { char mt[40]; menu_title(a, mt, sizeof mt); text_center(8, 2, mt, 0xFFFFFF, 0x203060); }
     char buf[48]; int k = 0;
-    const char *pre = "NIVEAU ";
+    const char *pre = tr("NIVEAU ");
     while (*pre) buf[k++] = *pre++;
     int n = a->sel + 1;
     if (n >= 10) buf[k++] = (char)('0' + n / 10);
@@ -828,7 +932,7 @@ static void draw_menu(const App *a) {
         text_center(30, 1, msg, 0xFFE24A, 0x402000);
     }
     char foot[32]; int f = 0;
-    const char *t1 = "TERMINES ";
+    const char *t1 = tr("TERMINES ");
     while (*t1) foot[f++] = *t1++;
     foot[f++] = (char)('0' + nd / 10 % 10); foot[f++] = (char)('0' + nd % 10); foot[f++] = '/';
     foot[f++] = (char)('0' + a->nlev / 10 % 10); foot[f++] = (char)('0' + a->nlev % 10); foot[f] = 0;
@@ -1053,7 +1157,7 @@ void app_ui_draw(const App *a, void (*rect)(int, int, int, int, uint32_t)) {
     } else {
         const char *nm = t_name[a->cur];
         text_draw((UI_W - text_width(nm, 1)) / 2, 14, 1, nm, 0xFFE24A);
-        int k = 0; const char *p = "PIECES ";
+        int k = 0; const char *p = tr("PIECES ");
         while (*p) buf[k++] = *p++;
         int c = a->game.coins, tc = a->game.sc ? a->game.sc->ncoins : 0;
         if (c >= 100) buf[k++] = (char)('0' + c / 100 % 10);

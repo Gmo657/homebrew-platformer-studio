@@ -186,7 +186,7 @@ int main(void) {
     app_init(&app, -1);
     app_set_multi(true);                                  /* START -> configuration : joueurs, manettes, personnages */
     app_set_source_name(0, "GAMEPAD");
-    for (int i = 0; i < 4; i++) { char nm[16]; snprintf(nm, sizeof nm, "MANETTE %d", i + 1); app_set_source_name(1 + i, nm); }
+    for (int i = 0; i < 4; i++) { char nm[16]; snprintf(nm, sizeof nm, "PAD %d", i + 1); app_set_source_name(1 + i, nm); }
     KPADInit();
     WPADEnableURCC(true);                                 /* Pro Controllers */
     OSTime last = OSGetTime();

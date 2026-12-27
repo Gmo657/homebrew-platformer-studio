@@ -1,10 +1,12 @@
+🌐 **English** · [Français](README.fr.md)
+
 <div align="center">
 
 # 🎮 Homebrew Platformer Studio
 
-**Créez des jeux de plateforme 3D pour Nintendo 3DS, Wii et Wii U — dans votre navigateur, avec un vrai moteur C derrière.**
+**Create 3D platform games for Nintendo 3DS, Wii and Wii U — in your browser, with a real C engine behind it.**
 
-Éditeur de niveaux WebGL · écran titre & menu de niveaux · sons personnalisés · icônes et bannières homebrew · aperçu instantané
+WebGL level editor · title screen & level menu · custom sounds · homebrew icons and banners · instant preview
 
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-green)
 ![Plateformes](https://img.shields.io/badge/cibles-3DS%20%7C%20Wii%20%7C%20Wii%20U-red)
@@ -16,91 +18,91 @@
 
 </div>
 
-> ## 🧪 État du projet : testé sur 3DS et Wii, Wii U à confirmer
+> ## 🧪 Project status: tested on 3DS and Wii, Wii U to be confirmed
 >
-> | Plateforme | État |
+> | Platform | Status |
 > |---|---|
-> | Éditeur + aperçu web | ✅ fonctionne, vérifié automatiquement (voir [Ce qui a été vérifié](#-ce-qui-a-été-vérifié)) |
-> | **New 3DS** (matériel réel) | ✅ jeu terminé de A à Z |
-> | **Wii** (émulateur) | ✅ fonctionne |
-> | **Wii U** | ⏳ pas encore confirmé (compilation corrigée, affichage TV + GamePad à vérifier) |
-> | **Windows** (`PlatformStudio.bat`) | ✅ fonctionne |
-> | Wii sur matériel réel | ⏳ pas encore testé |
+> | Editor + web preview | ✅ works, automatically verified (see [What has been verified](#-what-has-been-verified)) |
+> | **New 3DS** (real hardware) | ✅ game completed from start to finish |
+> | **Wii** (emulator) | ✅ works |
+> | **Wii U** | ⏳ not confirmed yet (build fixed, TV + GamePad display still to be checked) |
+> | **Windows** (`PlatformStudio.bat`) | ✅ works |
+> | Wii on real hardware | ⏳ not tested yet |
 >
-> Les rapports de bugs et les pull requests sont les bienvenus — voir [Contribuer](#-contribuer).
+> Bug reports and pull requests are welcome — see [Contributing](#-contributing).
 
 ---
 
-## ✨ Fonctionnalités
+## ✨ Features
 
 | | |
 |---|---|
-| 🧱 **Éditeur de niveaux 3D** | Plateformes, plateformes mobiles, ressorts, dangers, pièces, ennemis, départ, arrivée, checkpoints. Annuler / rétablir. |
-| 🗂️ **Plusieurs niveaux** | Jusqu'à **64 niveaux** par jeu, créés d'un clic sur une tuile, réordonnables. Le menu défile sur l'écran du haut et se pagine (16 par page) sur l'écran tactile de la 3DS. |
-| 🎬 **Écran titre + menu** | Logo (n'importe quelle image) + « APPUYEZ SUR START », puis sélection des niveaux avec progression. |
-| 🔊 **Sons personnalisés** | Importez MP3 / WAV / OGG pour la musique du titre, de chaque niveau, et pour chaque effet. Sinon : sons synthétisés intégrés. |
-| 🎥 **Caméra soignée** | Lissée, collision avec les murs, recentrage automatique, zoom, champ de vision réglable. |
-| 🤖 **Personnage importable** | Modèle `.obj` + `.mtl` (jusqu'à 1500 triangles), couleurs du matériau. |
-| 🖼️ **Icônes & bannières** | Toutes les tailles générées : 3DS 48×48, Wii 128×48, Wii U 128×128, écrans de démarrage 1280×720 et 854×480. |
-| ▶️ **Test instantané** | Le *même* moteur C compilé en WebAssembly tourne dans l'éditeur : ce que vous testez est ce que la console exécutera. |
-| 📦 **Export `.html`** | Un fichier unique jouable partout, clavier, manette ou écran tactile. |
-| 🪟 **Windows** | Lanceur `PlatformStudio.bat`, aucune installation hormis Python 3. |
+| 🧱 **3D level editor** | Platforms, moving platforms, springs, hazards, coins, enemies, start, finish, checkpoints. Undo / redo. |
+| 🗂️ **Multiple levels** | Up to **64 levels** per game, created with one click on a tile, reorderable. The menu scrolls on the top screen and is paginated (16 per page) on the 3DS touch screen. |
+| 🎬 **Title screen + menu** | Logo (any image) + "PRESS START", then level selection with progress. |
+| 🔊 **Custom sounds** | Import MP3 / WAV / OGG for the title music, each level's music, and every effect. Otherwise: built-in synthesized sounds. |
+| 🎥 **Polished camera** | Smoothed, wall collision, automatic re-centering, zoom, adjustable field of view. |
+| 🤖 **Importable character** | `.obj` + `.mtl` model (up to 1500 triangles), material colors. |
+| 🖼️ **Icons & banners** | All sizes generated: 3DS 48×48, Wii 128×48, Wii U 128×128, boot screens 1280×720 and 854×480. |
+| ▶️ **Instant testing** | The *same* C engine compiled to WebAssembly runs in the editor: what you test is what the console will run. |
+| 📦 **`.html` export** | A single file playable anywhere, with keyboard, gamepad or touch screen. |
+| 🪟 **Windows** | `PlatformStudio.bat` launcher, nothing to install apart from Python 3. |
 
 <div align="center">
 <img src="docs/editor.png" width="90%">
-<br><em>L'éditeur : tuiles de niveaux en haut, réglages du jeu (titre, logo, sons) à droite.</em>
+<br><em>The editor: level tiles at the top, game settings (title, logo, sounds) on the right.</em>
 </div>
 
 ---
 
-## 🆕 Nouveautés
-- **Fantôme du meilleur temps** : avec le chronomètre activé, ta meilleure course est enregistrée (20 images par seconde, jusqu'à 150 s) et rejouée sous forme d'un personnage pâle quand tu rejoues le niveau (« FANTOME » en haut à droite). Un fichier `.gho` par niveau est écrit à côté de la sauvegarde (sur la version web, le fantôme dure tant que la page reste ouverte). Il est remplacé à chaque nouveau record.
-- **Qualité réglable** : dans le menu pause (aussi sur l'écran tactile 3DS), « Qualité : basse / moyenne / haute » règle le ciel, les nuages, les étoiles et les textures. « Moyenne » est le réglage universel d'origine ; « basse » allège pour les consoles lentes. Le choix est sauvegardé.
-- **Vies** : réglage « Vies par niveau » dans l'éditeur (0 = illimitées, comme avant). Chaque chute ou coup fait perdre une vie (coeurs rouges en haut à gauche) ; à zéro, écran « PLUS DE VIES » : on recommence le niveau. La démo utilise 5 vies.
-- **Pouvoirs à ramasser** (bouton ⚡ de l'éditeur) : vitesse (8 s), grand saut (10 s), bouclier (absorbe un coup, 20 s) et coeur (+1 vie). Les pouvoirs actifs s'affichent en barres sous les coeurs. Présents dans la démo (niveaux 4, 12, 15, 16).
-- **Vos propres personnages (jusqu'à 8) avec squelette automatique** : dans l'éditeur, section « Personnages » → « Ajouter un modèle » (.obj+.mtl+image, .glb/.gltf, .stl, .ply, PNG/JPG). Chaque modèle devient un personnage au choix sur l'écran titre, avec aperçu animé (aussi sur l'écran tactile 3DS). Le moteur place tout seul un squelette : jambes sous la hanche, bras hors du torse, qui se balancent à la marche et se lèvent au saut. Le modèle est colorisé dans l'éditeur (bleu/vert = jambes, orange/rouge = bras) et trois curseurs (hanche, épaule, largeur du torse) permettent d'ajuster. « Remplacer le fichier » remet un autre modèle à la place en gardant les réglages. L'ancien personnage unique des projets existants est repris automatiquement. Les personnages sont enregistrés une seule fois pour tout le jeu (au lieu d'une copie par niveau : mémoire en moins).
-- **Choix du personnage** : sur l'écran titre, gauche/droite (ou ◀ ▶ sur l'écran tactile 3DS) change la couleur du héros parmi 9 personnages (Bleu, Rouge, Vert, Jaune, Violet, Rose, Orange, Ninja, Robot), avec un aperçu animé. Le choix est sauvegardé. Les personnages 3D que tu importes s'ajoutent à cette liste (voir ci-dessous).
-- **Niveaux dans l'ordre** : le niveau suivant est verrouillé (cadenas) tant que le précédent n'est pas terminé. Case « Niveaux dans l'ordre » dans l'éditeur pour le désactiver.
-- **Écran de fin personnalisable** : quand le joueur termine le dernier niveau restant, un écran de remerciements s'affiche (confettis, niveaux, gemmes, temps total). Titre et message se règlent dans l'éditeur (section « Écran de fin », une ligne de texte = une ligne à l'écran).
-- **Saut mural** : en l'air contre un mur, on glisse lentement le long de la paroi, et A fait rebondir loin du mur (puis on retrouve le double saut). Aucun nouveau bouton, donc identique sur toutes les consoles. Testé automatiquement.
+## 🆕 What's new
+- **Best-time ghost**: with the timer enabled, your best run is recorded (20 frames per second, up to 150 s) and replayed as a pale character when you replay the level ("GHOST" at the top right). One `.gho` file per level is written next to the save file (in the web version, the ghost lasts as long as the page stays open). It is replaced with each new record.
+- **Adjustable quality**: in the pause menu (also on the 3DS touch screen), "Quality: low / medium / high" controls the sky, clouds, stars and textures. "Medium" is the original universal setting; "low" lightens the load for slow consoles. The choice is saved.
+- **Lives**: "Lives per level" setting in the editor (0 = unlimited, as before). Each fall or hit costs one life (red hearts at the top left); at zero, a "NO LIVES LEFT" screen appears and you restart the level. The demo uses 5 lives.
+- **Collectible power-ups** (⚡ button in the editor): speed (8 s), high jump (10 s), shield (absorbs one hit, 20 s) and heart (+1 life). Active power-ups are shown as bars under the hearts. Present in the demo (levels 4, 12, 15, 16).
+- **Your own characters (up to 8) with an automatic skeleton**: in the editor, "Characters" section → "Add a model" (.obj+.mtl+image, .glb/.gltf, .stl, .ply, PNG/JPG). Each model becomes a character you can pick on the title screen, with an animated preview (also on the 3DS touch screen). The engine places a skeleton automatically: legs below the hip, arms outside the torso, swinging when walking and raised when jumping. The model is color-coded in the editor (blue/green = legs, orange/red = arms) and three sliders (hip, shoulder, torso width) let you adjust it. "Replace the file" swaps in a different model while keeping the settings. The single character of existing projects is carried over automatically. Characters are stored once for the whole game (instead of one copy per level: less memory).
+- **Character selection**: on the title screen, left/right (or ◀ ▶ on the 3DS touch screen) changes the hero's color among 9 characters (Blue, Red, Green, Yellow, Purple, Pink, Orange, Ninja, Robot), with an animated preview. The choice is saved. The 3D characters you import are added to this list (see below).
+- **Levels in order**: the next level is locked (padlock) until the previous one is completed. "Levels in order" checkbox in the editor to turn this off.
+- **Customizable ending screen**: when the player finishes the last remaining level, a thank-you screen is shown (confetti, levels, gems, total time). Title and message are set in the editor ("Ending screen" section, one line of text = one line on screen).
+- **Wall jump**: in the air against a wall, you slide slowly down the surface, and A bounces you away from the wall (then you get your double jump back). No new button, so it is the same on every console. Automatically tested.
 
-- **Jusqu'à 64 niveaux** par jeu (au lieu de 16), chacun avec sa propre musique possible. Les anciennes sauvegardes de records sont ignorées (nouveau format).
-- **3DS : écran tactile sans zone noire** : le menu du bas est dessiné hors écran puis copié d'un coup, ce qui supprime la zone noire visible quand on se déplace dans le menu.
-- **Gemmes « toutes les pièces »** : terminer un niveau en ramassant toutes ses pièces affiche une gemme cyan sur sa tuile du menu (écran du haut et écran tactile 3DS) et un message sur l'écran de victoire. Enregistré dans la sauvegarde (compatible avec les anciennes sauvegardes).
-- **Ciel et textures** : ciel en dégradé avec soleil, nuages qui dérivent et parallaxe selon la caméra ; ciel sombre = lune et étoiles. Dessus des plateformes texturé selon leur couleur : damier d'herbe, planches de bois avec joints, dalles de pierre/sable (tuiles ajoutées par le moteur, jusqu'à 60 par image, autour du joueur). Un seul réglage, identique sur toutes les plateformes (14 bandes de ciel, 5 nuages, 60 tuiles max, motifs 4×4), choisi pour rester fluide partout, sans fichier de texture.
-- **Compaction automatique des fichiers importés** : les sons sont stockés en µ-law 8 bits (2 fois moins de mémoire et de code généré que le PCM 16 bits) et leur fréquence s'adapte à la durée (22 kHz jusqu'à 90 s, puis 16, 12 et 8 kHz) ; le personnage importé est simplifié, soudé et réécrit en un OBJ minimal de 1500 triangles maximum (textures cuites en couleurs) ; le logo est réduit en bandes de pixels ; icônes et bannières sont recadrées aux tailles exactes de chaque console.
-- **Estimation de la mémoire à la compilation** : avant chaque compilation 3DS/Wii/Wii U, le journal affiche la mémoire estimée (moteur + sons + niveaux + personnage + logo) face à un budget prudent par console (3DS 20 Mo, Wii 40 Mo, Wii U 64 Mo). Si c'est trop, il nomme **ce qu'il faut retirer** (par exemple « retirez ou raccourcissez Musique du niveau 7 (3,2 Mo) »). La compilation continue quand même : ce sont des estimations, pas des verrous.
-- **Sons sans limite imposée** : plus de durée maximale (avant : 60 s / 3 s), plus de plafond de 4,8 Mo ; l'export avertit seulement si le total dépasse environ 24 Mo (risque de manquer de mémoire sur 3DS/Wii). Musiques importées en 22 kHz mono, effets en 32 kHz.
-- **Éditeur remanié** : palette d'objets avec icônes et groupes (terrain, objets, dangers, repères), barre d'actions plus claire (bouton « 3DS (secours) » rangé dans le menu ⋯), icônes sur les boutons, les boutons de compilation et chaque section du panneau de droite, sections du panneau de droite repliables (état mémorisé), liste de niveaux défilante avec compteur.
-- **Icônes** : l'icône et la bannière générées par défaut sont redessinées (soleil, nuages, collines, plateforme, pièce, héros à casquette, drapeau).
-- **Boss de fin de monde** : objet « Boss » (points de vie et arène réglables) à écraser plusieurs fois ; l'arrivée du niveau ne s'ouvre qu'après sa défaite.
-- **Mondes** (« PRAIRIE, 4 » = 4 niveaux) affichés dans le menu, **niveaux bonus** débloqués avec des gemmes (niveaux finis avec toutes les pièces) et **textes d'histoire** avant / après un niveau, réglables dans l'éditeur.
-- **Mode 2 joueurs (Wii et Wii U)** : START sur l'écran titre ouvre la configuration : 1) nombre de joueurs, 2) chaque joueur appuie sur A avec SA manette pour se l'attribuer (Wii : Wiimotes 1-4 ou manettes GameCube 1-4 ; Wii U : GamePad ou manettes sans fil), 3) chaque joueur choisit son personnage avec sa propre manette. Ensuite chaque manette ne pilote que son héros. Coopération : caméra partagée qui recule quand ils s'éloignent, vies et pouvoirs communs, l'arrivée compte pour l'équipe ; le joueur le plus éloigné est ramené près de l'autre. Pas de record ni de fantôme à deux.
-- **Bibliothèque de morceaux de niveau** (escalier, pont, zigzag, tuiles fragiles, ressorts, plateforme mobile, lave, tapis, tour, arène de boss…) à poser en un clic dans l'éditeur, et **générateur de niveau aléatoire** (🎲 graine, longueur, difficulté, boss) : chaque niveau généré est toujours faisable avec les sauts du jeu (vérifié par un test sur 900 niveaux).
-- **Démo de 17 niveaux** : 4 mondes, 4 boss et un niveau bonus, qui utilise tous les objets du studio (voir plus bas).
-- **Menu tactile (3DS)** : l'écran du bas affiche de vrais boutons (jouer, niveaux, pause, reprendre, recommencer, chrono, menu). Le jeu reste jouable aux boutons.
-- **Personnages avec textures** : importez un `.obj` + `.mtl` + image (`.png`/`.jpg`), ou un `.glb`/`.gltf` texturé. Le moteur dessine des triangles unis : la texture est « cuite » en couleurs et les zones les plus contrastées sont subdivisées dans la limite de 1500 triangles. Sélectionnez tous les fichiers d'un coup.
-- **Clés et portes** : ramassez toutes les clés d'un niveau pour ouvrir ses portes (pastilles de clés dans le HUD).
-- **Wii U** : rendu direct dans les tampons (beaucoup plus rapide que pixel par pixel), image aussi sur le GamePad, écran tactile du GamePad utilisable dans les menus.
-- **Nouveaux objets** dans l'éditeur : **plateforme fragile** (tremble puis tombe, réapparaît), **tapis d'accélération** (choisissez le cap en degrés), **portails** (deux portails avec le même numéro sont reliés).
-- **Chronomètre optionnel** : case « Chronomètre et records » dans l'éditeur (réglage du créateur) ; le joueur peut aussi l'activer/désactiver dans le menu pause (mémorisé sur la carte SD).
-- **Effets** : ombre sous le joueur, particules, animation de marche.
-- **Menu pause** (START en jeu), **records** par niveau, **sauvegarde** sur la carte SD.
-- **Écran « À propos »** sur le titre (SELECT / 1 / MINUS / R selon la plateforme).
-- **Import de personnage** : `.obj` (+`.mtl`), `.glb`, `.gltf`, `.stl`, `.ply` ; simplification automatique des modèles trop détaillés.
-- **Tests automatiques** : `bash tools/selftest.sh` (et vérification GitHub à chaque modification).
+- **Up to 64 levels** per game (instead of 16), each with its own optional music. Old record saves are ignored (new format).
+- **3DS: touch screen without a black area**: the bottom menu is drawn off-screen and then copied in one go, which removes the black area that was visible when moving around the menu.
+- **"All coins" gems**: finishing a level after collecting all its coins shows a cyan gem on its menu tile (top screen and 3DS touch screen) and a message on the victory screen. Stored in the save file (compatible with old saves).
+- **Sky and textures**: gradient sky with sun, drifting clouds and parallax following the camera; dark sky = moon and stars. Platform tops are textured according to their color: grass checkerboard, wooden planks with joints, stone/sand slabs (tiles added by the engine, up to 60 per frame, around the player). A single setting, identical on all platforms (14 sky bands, 5 clouds, 60 tiles max, 4×4 patterns), chosen to stay smooth everywhere, with no texture file.
+- **Automatic compaction of imported files**: sounds are stored as 8-bit µ-law (half the memory and generated code of 16-bit PCM) and their sample rate adapts to the duration (22 kHz up to 90 s, then 16, 12 and 8 kHz); the imported character is simplified, welded and rewritten as a minimal OBJ of at most 1500 triangles (textures baked into colors); the logo is reduced to strips of pixels; icons and banners are cropped to the exact sizes of each console.
+- **Memory estimate at build time**: before each 3DS/Wii/Wii U build, the log shows the estimated memory (engine + sounds + levels + character + logo) against a conservative budget per console (3DS 20 MB, Wii 40 MB, Wii U 64 MB). If it is too much, it names **what to remove** (for example "remove or shorten Level 7 music (3.2 MB)"). The build continues anyway: these are estimates, not locks.
+- **No imposed limit on sounds**: no more maximum duration (before: 60 s / 3 s), no more 4.8 MB cap; the export only warns if the total exceeds about 24 MB (risk of running out of memory on 3DS/Wii). Imported music is 22 kHz mono, effects 32 kHz.
+- **Revamped editor**: object palette with icons and groups (terrain, objects, hazards, markers), clearer action bar ("3DS (fallback)" button moved into the ⋯ menu), icons on the buttons, the build buttons and each section of the right panel, collapsible right-panel sections (state remembered), scrollable level list with a counter.
+- **Icons**: the default generated icon and banner have been redrawn (sun, clouds, hills, platform, coin, hero with a cap, flag).
+- **End-of-world boss**: "Boss" object (adjustable hit points and arena) that must be stomped several times; the level's finish only opens after its defeat.
+- **Worlds** ("PRAIRIE, 4" = 4 levels) shown in the menu, **bonus levels** unlocked with gems (levels finished with all coins) and **story texts** before / after a level, adjustable in the editor.
+- **2-player mode (Wii and Wii U)**: START on the title screen opens the setup: 1) number of players, 2) each player presses A with THEIR controller to claim it (Wii: Wiimotes 1-4 or GameCube controllers 1-4; Wii U: GamePad or wireless controllers), 3) each player picks their character with their own controller. After that, each controller only drives its own hero. Co-op: shared camera that zooms out when they move apart, shared lives and power-ups, the finish counts for the team; the player furthest away is brought back near the other. No record or ghost in 2-player mode.
+- **Level piece library** (staircase, bridge, zigzag, fragile tiles, springs, moving platform, lava, conveyor, tower, boss arena…) to drop in with one click in the editor, and a **random level generator** (🎲 seed, length, difficulty, boss): every generated level is always completable with the game's jumps (verified by a test on 900 levels).
+- **17-level demo**: 4 worlds, 4 bosses and a bonus level, using every object in the studio (see below).
+- **Touch menu (3DS)**: the bottom screen shows real buttons (play, levels, pause, resume, restart, timer, menu). The game remains playable with the buttons.
+- **Characters with textures**: import an `.obj` + `.mtl` + image (`.png`/`.jpg`), or a textured `.glb`/`.gltf`. The engine draws solid-color triangles: the texture is "baked" into colors and the highest-contrast areas are subdivided within the 1500-triangle limit. Select all the files at once.
+- **Keys and doors**: collect all the keys in a level to open its doors (key indicators in the HUD).
+- **Wii U**: direct rendering into the buffers (much faster than pixel by pixel), image also on the GamePad, GamePad touch screen usable in the menus.
+- **New objects** in the editor: **fragile platform** (shakes, then falls, respawns), **speed conveyor** (choose the heading in degrees), **portals** (two portals with the same number are linked).
+- **Optional timer**: "Timer and records" checkbox in the editor (creator's setting); the player can also turn it on/off in the pause menu (remembered on the SD card).
+- **Effects**: shadow under the player, particles, walk animation.
+- **Pause menu** (START in game), per-level **records**, **save file** on the SD card.
+- **"About" screen** on the title (SELECT / 1 / MINUS / R depending on the platform).
+- **Character import**: `.obj` (+`.mtl`), `.glb`, `.gltf`, `.stl`, `.ply`; automatic simplification of overly detailed models.
+- **Automated tests**: `bash tools/selftest.sh` (and a GitHub check on every change).
 
-## 🛠️ Dépannage console
+## 🛠️ Console troubleshooting
 
-- **3DS : plantage au démarrage** : le journal `sdmc:/3ds/hps_log.txt` indique la dernière étape atteinte. Essayez aussi la version « secours » : `make -f Makefile.3ds SOFT=1`.
-- **Wii U : `cannot find -lwhb`** : corrigé, le projet n'utilise plus `libwhb` (boucle ProcUI intégrée). Si vous voyez encore ce message, mettez à jour le `Makefile.wiiu`.
-- **Wii : `implicit declaration of gettime`** : l'en-tête `ogc/lwp_watchdog.h` est inclus explicitement (nécessaire avec les compilateurs récents).
-- Une erreur de compilation ? Ouvrez une issue avec la sortie complète de `make`.
+- **3DS: crash at startup**: the log `sdmc:/3ds/hps_log.txt` shows the last step reached. Also try the "fallback" version: `make -f Makefile.3ds SOFT=1`.
+- **Wii U: `cannot find -lwhb`**: fixed, the project no longer uses `libwhb` (built-in ProcUI loop). If you still see this message, update `Makefile.wiiu`.
+- **Wii: `implicit declaration of gettime`**: the header `ogc/lwp_watchdog.h` is now explicitly included (required with recent compilers).
+- A build error? Open an issue with the full output of `make`.
 
-## 🚀 Démarrage rapide
+## 🚀 Quick start
 
-**Windows** : installez [Python 3](https://www.python.org/downloads/) (cochez « Add python.exe to PATH »), puis double-cliquez sur `PlatformStudio.bat`.
-**Linux / macOS** :
+**Windows**: install [Python 3](https://www.python.org/downloads/) (check "Add python.exe to PATH"), then double-click `PlatformStudio.bat`.
+**Linux / macOS**:
 
 ```bash
 git clone https://github.com/Gmo657/homebrew-platformer-studio
@@ -108,45 +110,45 @@ cd homebrew-platformer-studio
 python3 studio.py        # ouvre l'éditeur sur http://127.0.0.1:8765
 ```
 
-Rien d'autre n'est nécessaire pour créer et tester des niveaux. Un projet de démonstration complet (`projects/demo`, **17 niveaux**) est fourni :
+Nothing else is needed to create and test levels. A complete demo project (`projects/demo`, **17 levels**) is included:
 
-| Niveau | Thème | Objets mis en avant |
+| Level | Theme | Featured objects |
 |---|---|---|
-| 1 | Premiers pas | plateformes, pièces |
-| 2 | Ressorts | ressorts, checkpoint |
-| 3 | Gardiens | ennemis |
-| 4 | Navettes | plateformes mobiles |
-| 5 | Lave | zones dangereuses |
-| 6 | Points de passage | checkpoints en série |
-| 7 | Sables mouvants | plateformes fragiles |
-| 8 | Turbo | tapis d'accélération |
-| 9 | Portails | portails liés (îlots isolés) |
-| 10 | La clé d'or | clé + porte |
-| 11 | Ciel d'hiver | fragiles, tapis, ennemi, ressort |
-| 12 | La tour | montée verticale, ressorts |
-| 13 | Deux serrures | deux clés, deux portes |
-| 14 | Course folle | tapis, fragiles, ennemis, danger |
-| 15 | Volcan | lave, navettes, fragiles, ressort |
-| 16 | Grand final | tout, y compris clé + porte et portails |
+| 1 | First steps | platforms, coins |
+| 2 | Springs | springs, checkpoint |
+| 3 | Guardians | enemies |
+| 4 | Shuttles | moving platforms |
+| 5 | Lava | hazard zones |
+| 6 | Waypoints | checkpoints in a row |
+| 7 | Quicksand | fragile platforms |
+| 8 | Turbo | speed conveyors |
+| 9 | Portals | linked portals (isolated islands) |
+| 10 | The golden key | key + door |
+| 11 | Winter sky | fragile platforms, conveyors, enemy, spring |
+| 12 | The tower | vertical climb, springs |
+| 13 | Two locks | two keys, two doors |
+| 14 | Crazy run | conveyors, fragile platforms, enemies, hazard |
+| 15 | Volcano | lava, shuttles, fragile platforms, spring |
+| 16 | Grand finale | everything, including key + door and portals |
 
-Ils sont générés par `python3 tools/make_demo.py` (écarts de saut vérifiés), puis `python3 tools/export.py demo`. Modifiez-les librement dans l'éditeur.
+They are generated by `python3 tools/make_demo.py` (jump gaps verified), then `python3 tools/export.py demo`. Feel free to edit them in the editor.
 
 ### Workflow
 
-1. **Construire** un niveau (boutons `+ Plateforme`, `+ Pièce`, `+ Ennemi`, `Départ`, `Arrivée`…).
-2. **Ajouter des niveaux** avec la tuile `+`, régler le **titre**, le **logo** et les **sons** dans le panneau de droite.
-3. **▶ Ce niveau** teste le niveau ouvert · **▶ Tout le jeu** joue titre → menu → niveaux.
-4. **Exporter jeu (.html)** pour partager un jeu jouable dans un navigateur.
-5. **Compiler 3DS / Wii / Wii U** (nécessite [devkitPro](https://devkitpro.org/wiki/Getting_Started) : `3ds-dev`, `wii-dev`, `wiiu-dev`) :
-   - 3DS → `projects/<nom>/dist/<nom>.3dsx` (+ version « secours » `-secours.3dsx`)
-   - Wii → `dist/wii/apps/<nom>/` (`boot.dol`, `meta.xml`, `icon.png`) à copier sur la carte SD
-   - Wii U → `<nom>.wuhb` (Aroma) et `<nom>.rpx`
+1. **Build** a level (buttons `+ Platform`, `+ Coin`, `+ Enemy`, `Start`, `Finish`…).
+2. **Add levels** with the `+` tile, set the **title**, the **logo** and the **sounds** in the right panel.
+3. **▶ This level** tests the open level · **▶ Whole game** plays title → menu → levels.
+4. **Export game (.html)** to share a game playable in a browser.
+5. **Build 3DS / Wii / Wii U** (requires [devkitPro](https://devkitpro.org/wiki/Getting_Started): `3ds-dev`, `wii-dev`, `wiiu-dev`):
+   - 3DS → `projects/<name>/dist/<name>.3dsx` (+ "fallback" version `-secours.3dsx`)
+   - Wii → `dist/wii/apps/<name>/` (`boot.dol`, `meta.xml`, `icon.png`) to copy to the SD card
+   - Wii U → `<name>.wuhb` (Aroma) and `<name>.rpx`
 
 ---
 
-## 🔍 Extraits
+## 🔍 Snippets
 
-### Un niveau en JSON (ce que l'éditeur enregistre)
+### A level in JSON (what the editor saves)
 
 ```json
 {
@@ -160,7 +162,7 @@ Ils sont générés par `python3 tools/make_demo.py` (écarts de saut vérifiés
 }
 ```
 
-### Le jeu exporté en texte (lu par le moteur WebAssembly)
+### The exported game as text (read by the WebAssembly engine)
 
 ```text
 title Demo Plateformes
@@ -174,11 +176,11 @@ box 0 -0.5 0 8 1 8 5DB04A
 box 0 -0.5 -8 3 1 3 D9A44A
 ```
 
-Pour les consoles, `tools/export.py` génère à la place du C pur (`runtime/generated/scene_data.c`) : niveaux, logo et sons deviennent des tableaux `static const`, sans analyse de texte à l'exécution.
+For consoles, `tools/export.py` instead generates plain C (`runtime/generated/scene_data.c`): levels, logo and sounds become `static const` arrays, with no text parsing at runtime.
 
-### Une API graphique minuscule, un backend par console
+### A tiny graphics API, one backend per console
 
-Le jeu ne parle qu'à ces fonctions ([`runtime/include/ps.h`](runtime/include/ps.h)) :
+The game only talks to these functions ([`runtime/include/ps.h`](runtime/include/ps.h)):
 
 ```c
 void gfx_init(const SceneData *sc);   /* initialise le GPU */
@@ -191,16 +193,16 @@ void gfx_rect(int x, int y, int w, int h, uint32_t color);   /* HUD / menus */
 void gfx_end(void);
 ```
 
-| Backend | Fichier | Technique |
+| Backend | File | Technique |
 |---|---|---|
-| 3DS | `platform/n3ds/gfx_c3d.c` | citro3d (GPU PICA200), shader picasso, **tout le niveau fixe dans un seul tampon de sommets** |
-| Wii | `platform/wii/gfx_gx.c` | libogc / GX, **display list** rejouée par le GPU sans passer par le CPU |
-| Wii U | `platform/wiiu/main_wiiu.c` | rendu logiciel + OSScreen (prototype ; GX2 à venir) |
-| PC / Web | `src/gfx_soft.c` | rasteriseur logiciel, utilisé par l'aperçu et les tests |
+| 3DS | `platform/n3ds/gfx_c3d.c` | citro3d (PICA200 GPU), picasso shader, **the whole static level in a single vertex buffer** |
+| Wii | `platform/wii/gfx_gx.c` | libogc / GX, **display list** replayed by the GPU without going through the CPU |
+| Wii U | `platform/wiiu/main_wiiu.c` | software rendering + OSScreen (prototype; GX2 coming) |
+| PC / Web | `src/gfx_soft.c` | software rasterizer, used by the preview and the tests |
 
-### Un moteur audio sans fichier, qui accepte vos fichiers
+### An audio engine with no files, that accepts your files
 
-Les effets sont décrits par quelques voix synthétisées (carré / triangle / bruit) ; un clip importé les remplace :
+Effects are described by a few synthesized voices (square / triangle / noise); an imported clip replaces them:
 
 ```c
 [SFX_COIN] = { { { 0,    0.07f,  988,  988, 0.20f, 0 },     /* si */
@@ -214,9 +216,9 @@ Les effets sont décrits par quelques voix synthétisées (carré / triangle / b
 void audio_set_clip(int slot, const int16_t *data, int n, int rate);
 ```
 
-### Un écran titre dessiné avec de simples rectangles
+### A title screen drawn with simple rectangles
 
-Police 5×7 intégrée et logo transformé en bandes de pixels : aucune texture, donc le même code sur toutes les plateformes.
+Built-in 5×7 font and logo turned into strips of pixels: no textures, so the same code on every platform.
 
 ```c
 void app_update(App *a, const Input *in, float dt);   /* titre → menu → jeu */
@@ -225,19 +227,19 @@ void app_render(App *a);
 
 ---
 
-## 🎮 Commandes
+## 🎮 Controls
 
-| | Clavier / souris | Manette (navigateur) | 3DS | Wii | Wii U |
+| | Keyboard / mouse | Gamepad (browser) | 3DS | Wii | Wii U |
 |---|---|---|---|---|---|
-| Bouger | ZQSD / WASD / ↑↓ | stick gauche | cercle | stick Nunchuk / Classic / GC | stick gauche |
-| Caméra | Q/E, ←→, souris | stick droit | L/R, stick C | croix ←→ (Nunchuk), stick droit | stick droit |
-| Zoom | molette, PageUp/Down | | croix ↑↓ | R/L (GC), +/- | ZR/ZL |
-| Saut (2× = double saut) | Espace | A | A | A ou Z | A |
-| START / valider | Entrée | Start | START | 2 / START (GC) | + |
-| Retour | Échap | B | B | B | B |
-| Recommencer | R | Retour | SELECT | 1 / Y | − |
+| Move | ZQSD / WASD / ↑↓ | left stick | circle pad | Nunchuk / Classic / GC stick | left stick |
+| Camera | Q/E, ←→, mouse | right stick | L/R, C-stick | D-pad ←→ (Nunchuk), right stick | right stick |
+| Zoom | wheel, PageUp/Down | | D-pad ↑↓ | R/L (GC), +/- | ZR/ZL |
+| Jump (2× = double jump) | Space | A | A | A or Z | A |
+| START / confirm | Enter | Start | START | 2 / START (GC) | + |
+| Back | Esc | B | B | B | B |
+| Restart | R | Back | SELECT | 1 / Y | − |
 
-Sur téléphone ou tablette (aperçu et export `.html`) : moitié gauche = stick virtuel, bas droite = saut, haut droite = caméra, coin haut-gauche = retour ; toucher une tuile la lance.
+On a phone or tablet (preview and `.html` export): left half = virtual stick, bottom right = jump, top right = camera, top-left corner = back; touching a tile launches it.
 
 ---
 
@@ -262,56 +264,56 @@ Sur téléphone ou tablette (aperçu et export `.html`) : moitié gauche = stick
  (citro3d)    (libogc, GX)    (WUT)          (rasteriseur)
 ```
 
-- `runtime/src/` : moteur commun — physique, ennemis, pièces, caméra, audio, écrans titre/menu.
-- `runtime/platform/{n3ds,wii,wiiu,host,web}` : un point d'entrée et un backend graphique/audio par plateforme.
-- `editor/` : éditeur WebGL sans bibliothèque, lecteur `play.js`.
-- `tools/` : exporteur de niveaux, script de compilation WebAssembly (clang).
-- `examples/` : un robot `.obj` + `.mtl` pour tester l'import de personnage.
+- `runtime/src/`: shared engine — physics, enemies, coins, camera, audio, title/menu screens.
+- `runtime/platform/{n3ds,wii,wiiu,host,web}`: one entry point and one graphics/audio backend per platform.
+- `editor/`: library-free WebGL editor, `play.js` player.
+- `tools/`: level exporter, WebAssembly build script (clang).
+- `examples/`: a robot `.obj` + `.mtl` to test character import.
 
 ---
 
-## ✅ Ce qui a été vérifié
+## ✅ What has been verified
 
-- Éditeur : objets, plusieurs niveaux, import de personnage, logo, sons, annuler/rétablir, génération des 6 tailles d'icônes, export `.html`.
-- Parcours complet dans un navigateur : titre → menu → niveau → retour au menu, au clavier, au clic et au toucher.
-- Mécaniques testées automatiquement : ressort, plateforme mobile, danger, double saut, collision et recentrage de la caméra, lecture des sons personnalisés.
-- Rendu **identique octet pour octet** entre la version PC, WebAssembly et les données compilées pour console.
-- Code C compilé avec gcc et clang, sans erreur ni comportement indéfini détecté (sanitizers).
+- Editor: objects, multiple levels, character import, logo, sounds, undo/redo, generation of the 6 icon sizes, `.html` export.
+- Full run-through in a browser: title → menu → level → back to the menu, with keyboard, click and touch.
+- Mechanics tested automatically: spring, moving platform, hazard, double jump, camera collision and re-centering, playback of custom sounds.
+- Rendering **byte-for-byte identical** between the PC version, WebAssembly and the data compiled for console.
+- C code compiled with gcc and clang, with no errors and no undefined behavior detected (sanitizers).
 
-## 🚧 Ce qui n'a pas encore été testé
+## 🚧 What has not been tested yet
 
-- Exécution sur **Wii U** (le code compile d'après les en-têtes WUT mais n'a pas été confirmé sur console ni sur Cemu) et sur **Wii en matériel réel**.
-- La compilation devkitPro sous Windows (le lancement de l'éditeur par `PlatformStudio.bat` fonctionne).
-- Outils d'icônes : `smdhtool`, `wuhbtool`, `bannertool`.
-- Le son sur console (3DS : nécessite `sdmc:/3ds/dspfirm.cdc` sur matériel réel ; Wii : ASND).
+- Running on **Wii U** (the code compiles against the WUT headers but has not been confirmed on a console or on Cemu) and on **Wii on real hardware**.
+- devkitPro builds on Windows (launching the editor with `PlatformStudio.bat` works).
+- Icon tools: `smdhtool`, `wuhbtool`, `bannertool`.
+- Sound on console (3DS: requires `sdmc:/3ds/dspfirm.cdc` on real hardware; Wii: ASND).
 
-## ⚠️ Limites connues
+## ⚠️ Known limitations
 
-- **Wii U** : rendu logiciel lent (OSScreen), **pas de son** ; un backend GX2 est à écrire.
-- **3DS** : si l'écran reste sans couleur, utilisez la version **« secours »** (`make -f Makefile.3ds SOFT=1`), qui dessine avec le CPU ; l'écran du bas affiche une erreur si le GPU ne démarre pas.
-- Pas de textures en jeu (elles sont cuites en couleurs à l'import), personnages limités à 1500 triangles.
-- Wii : pas de bannière de chaîne (WAD).
-- Les accents sont retirés des noms (la police intégrée est en majuscules sans accents).
-- Sons : aucune durée maximale imposée ; au-delà d'environ 24 Mo de sons au total, l'export avertit (risque de manquer de mémoire sur 3DS/Wii).
+- **Wii U**: slow software rendering (OSScreen), **no sound**; a GX2 backend remains to be written.
+- **3DS**: if the screen stays colorless, use the **"fallback"** version (`make -f Makefile.3ds SOFT=1`), which draws with the CPU; the bottom screen shows an error if the GPU fails to start.
+- No in-game textures (they are baked into colors at import), characters limited to 1500 triangles.
+- Wii: no channel banner (WAD).
+- Game texts support French and English (language chosen per game in the editor: "Game language"); the built-in font is uppercase-only without accents, so accents are removed from names.
+- Sounds: no maximum duration imposed; beyond about 24 MB of sounds in total, the export warns (risk of running out of memory on 3DS/Wii).
 
-## 🗺️ Feuille de route
+## 🗺️ Roadmap
 
-- [ ] Valider les trois consoles sur émulateur puis sur matériel
-- [ ] Backend **GX2** pour la Wii U + audio
-- [ ] Menu tactile sur l'écran du bas de la 3DS / GamePad Wii U
+- [ ] Validate all three consoles on emulator, then on hardware
+- [ ] **GX2** backend for the Wii U + audio
+- [ ] Touch menu on the 3DS bottom screen / Wii U GamePad
 - [ ] Textures
-- [ ] Lecteur Windows natif
-- [ ] Découpage du niveau par zones (culling)
-- [ ] Rotation des objets, scripts d'objets
+- [ ] Native Windows player
+- [ ] Splitting the level into zones (culling)
+- [ ] Object rotation, object scripts
 
 ---
 
-## 🤝 Contribuer
+## 🤝 Contributing
 
-Le plus utile en ce moment : **essayer sur console ou émulateur et ouvrir une issue** avec le message d'erreur exact (sortie de `make`, écran du bas de la 3DS, journal de l'émulateur). Les pull requests de correction de compilation sont particulièrement bienvenues.
+The most helpful thing right now: **try it on a console or emulator and open an issue** with the exact error message (output of `make`, the 3DS bottom screen, the emulator log). Pull requests fixing build problems are especially welcome.
 
-## ⚖️ Légal
+## ⚖️ Legal
 
-Projet indépendant et non officiel, **non affilié à Nintendo**. « Nintendo », « 3DS », « Wii » et « Wii U » sont des marques de leurs propriétaires. L'outil ne contient aucun code ni asset Nintendo ; les bibliothèques de console (libctru, citro3d, libogc, WUT) sont fournies séparément par devkitPro.
+Independent, unofficial project, **not affiliated with Nintendo**. "Nintendo", "3DS", "Wii" and "Wii U" are trademarks of their respective owners. The tool contains no Nintendo code or assets; the console libraries (libctru, citro3d, libogc, WUT) are provided separately by devkitPro.
 
 Licence [MIT](LICENSE).

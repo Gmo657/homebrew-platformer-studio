@@ -3,6 +3,7 @@ subtitle 17 niveaux - boss, mondes et bonus
 timer 1
 ordered 1
 lives 5
+lang fr
 world 4 PRAIRIE
 world 4 DESERT
 world 4 NEIGE

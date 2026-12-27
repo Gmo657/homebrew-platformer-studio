@@ -444,7 +444,7 @@ def load_game(pdir):
             g = json.load(fh)
     levels = [x for x in g.get("levels", []) if re.fullmatch(r"[A-Za-z0-9_-]+\.json", str(x))] or ["scene.json"]
     chars = clean_characters(g.get("characters"), pdir, levels)
-    return {"title": g.get("title", ""), "subtitle": g.get("subtitle", ""), "timer": bool(g.get("timer", True)), "ordered": bool(g.get("ordered", True)), "lives": max(0, min(9, int(g.get("lives", 0) or 0))),
+    return {"title": g.get("title", ""), "subtitle": g.get("subtitle", ""), "timer": bool(g.get("timer", True)), "ordered": bool(g.get("ordered", True)), "lang": "en" if g.get("lang") == "en" else "fr", "lives": max(0, min(9, int(g.get("lives", 0) or 0))),
             "worlds": [{"name": fold(w.get("name"), 15).upper() or "MONDE", "count": max(1, min(64, int(w.get("count", 1) or 1)))}
                        for w in (g.get("worlds") or [])[:8] if isinstance(w, dict)],
             "info": {str(k): {"bonus": max(0, min(64, int(v.get("bonus", 0) or 0))), "intro": clean_story(v.get("intro")), "outro": clean_story(v.get("outro"))}
@@ -499,7 +499,7 @@ def read_clips(pdir, game, warnings):
 
 def game_text(game, level_texts, chars=()):
     out = ["title " + fold(game["title"] or "JEU", 40), "subtitle " + fold(game["subtitle"], 80), "timer %d" % (1 if game["timer"] else 0),
-           "ordered %d" % (1 if game["ordered"] else 0), "lives %d" % game["lives"],
+           "ordered %d" % (1 if game["ordered"] else 0), "lives %d" % game["lives"], "lang " + game["lang"],
            *["world %d %s" % (w["count"], w["name"]) for w in game["worlds"]], "endtitle " + game["endtitle"], "endtext " + game["endtext"]]
     lg = game["logo"]
     if lg and lg.get("runs"):
@@ -563,11 +563,11 @@ def export(scene_path, out_path):
         for x, y, w, c in lg["runs"][:LOGO_MAX_RUNS]:
             L.append("  { %d, %d, %d, 0x%06X }," % (int(x), int(y), int(w), color(c)))
         L.append("};")
-    L.append('static const GameMeta meta = { "%s", "%s", %d, %d, %s, %d, %s, %s, "%s", "%s", %d, %d, { %s }, { %s } };' % (
+    L.append('static const GameMeta meta = { "%s", "%s", %d, %d, %s, %d, %s, %s, "%s", "%s", %d, %d, { %s }, { %s }, %d };' % (
         fold(game["title"] or "JEU", 40), fold(game["subtitle"], 80), int(lg["w"]) if lg else 0, int(lg["h"]) if lg else 0,
         "logo_runs" if lg else "0", len(lg["runs"][:LOGO_MAX_RUNS]) if lg else 0, "true" if game["timer"] else "false",
         "true" if game["ordered"] else "false", game["endtitle"], game["endtext"], game["lives"], len(game["worlds"]),
-        ", ".join('"%s"' % w["name"] for w in game["worlds"]) or "0", ", ".join(str(w["count"]) for w in game["worlds"]) or "0"))
+        ", ".join('"%s"' % w["name"] for w in game["worlds"]) or "0", ", ".join(str(w["count"]) for w in game["worlds"]) or "0", 1 if game["lang"] == "en" else 0))
     chs = load_characters(pdir, game)
     for i, c in enumerate(chs):
         L.append("static const MeshTri char%d_tris[] = {" % i)

@@ -53,6 +53,7 @@ int main(int argc, char **argv) {
     static App app;
     bool play = strcmp(mode, "play") == 0 || strncmp(mode, "level", 5) == 0;     /* levelN : joue le niveau N (1 = premier) */
     app_init(&app, strcmp(mode, "play") == 0 ? 0 : (strncmp(mode, "level", 5) == 0 ? atoi(mode + 5) - 1 : -1));
+    if (getenv("PS_LANG")) app_set_lang(strcmp(getenv("PS_LANG"), "en") == 0 ? 1 : 0);      /* PS_LANG=en : captures en anglais */
     Input in; memset(&in, 0, sizeof in); in.px = in.py = -1;
     if (!play && strncmp(mode, "menu", 4) == 0) {
         in.start = true; app_update(&app, &in, 1.0f / 60.0f); in.start = false;
