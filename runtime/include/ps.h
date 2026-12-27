@@ -99,6 +99,17 @@ typedef struct {
 } GameMeta;
 
 const GameMeta  *game_meta(void);
+
+/* Apparence personnalisée (facultative) : couleurs par rôle (0 = couleur d'origine, sinon 0x1000000 | RRGGBB), fond du menu en dégradé,
+ * textes remplacés (clé = texte français d'origine). Données : game.txt (web) ou generated/scene_data.c (consoles). */
+#define PS_THEME_COLORS 12
+#define PS_THEME_TEXTS  48
+typedef struct {
+    uint32_t col[PS_THEME_COLORS];
+    uint32_t bgTop, bgBottom;                                         /* 0 = fond d'origine (ciel du niveau) */
+    int ntext; const char *tkey[PS_THEME_TEXTS], *tval[PS_THEME_TEXTS];
+} GameTheme;
+const GameTheme *game_theme(void);
 /* Personnages importés dans l'éditeur (en plus des héros en blocs) */
 int          game_char_count(void);
 const char  *game_char_name(int i);

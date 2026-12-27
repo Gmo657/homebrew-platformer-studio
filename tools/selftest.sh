@@ -93,6 +93,9 @@ python3 tools/export.py _big >/dev/null || fail "export 40 niveaux"
 rm -rf projects/_big; python3 tools/export.py demo >/dev/null
 ( cd runtime && make -f Makefile.host clean >/dev/null; make -f Makefile.host PS_SAVE_DIR="$SAVE" >/dev/null )
 
+echo "== thème (couleurs, fond, textes)"
+python3 tools/test_theme.py || fail "thème personnalisé"
+
 echo "== import de personnages"
 python3 tools/make_demo.py >/dev/null || fail "génération de la démo"
 python3 tools/test_meshimport.py >/dev/null || fail "import de personnages"

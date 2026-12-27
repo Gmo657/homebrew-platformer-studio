@@ -435,6 +435,31 @@ def apply_info(sc, game, fn):
     sc["_bonus"], sc["_intro"], sc["_outro"] = inf.get("bonus", 0), inf.get("intro", ""), inf.get("outro", "")
 
 
+THEME_ROLES = 12
+THEME_ALLOWED = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .:!?'/+,()<>*-")
+
+
+def clean_theme(t):
+    """Apparence : couleurs par rôle, fond en dégradé, textes remplacés (clé = texte français d'origine)."""
+    out = {"colors": {}, "bgtop": "", "bgbot": "", "texts": {}}
+    if not isinstance(t, dict):
+        return out
+    hexre = re.compile(r"#?([0-9A-Fa-f]{6})")
+    for k, v in (t.get("colors") or {}).items():
+        m = hexre.fullmatch(str(v))
+        if str(k).isdigit() and 0 <= int(k) < THEME_ROLES and m:
+            out["colors"][str(int(k))] = m.group(1).upper()
+    for key in ("bgtop", "bgbot"):
+        m = hexre.fullmatch(str(t.get(key) or ""))
+        out[key] = m.group(1).upper() if m else ""
+    for k, v in (t.get("texts") or {}).items():
+        kk = "".join(c for c in str(k).upper() if c in THEME_ALLOWED)[:40]
+        vv = "".join(c for c in fold(str(v), 40).upper() if c in THEME_ALLOWED)[:40]
+        if kk and vv and len(out["texts"]) < 48:
+            out["texts"][kk] = vv
+    return out
+
+
 def load_game(pdir):
     """game.json (titre, logo, niveaux, sons) ; valeurs par défaut si absent."""
     g = {}
@@ -444,7 +469,7 @@ def load_game(pdir):
             g = json.load(fh)
     levels = [x for x in g.get("levels", []) if re.fullmatch(r"[A-Za-z0-9_-]+\.json", str(x))] or ["scene.json"]
     chars = clean_characters(g.get("characters"), pdir, levels)
-    return {"title": g.get("title", ""), "subtitle": g.get("subtitle", ""), "timer": bool(g.get("timer", True)), "ordered": bool(g.get("ordered", True)), "lang": "en" if g.get("lang") == "en" else "fr", "lives": max(0, min(9, int(g.get("lives", 0) or 0))),
+    return {"title": g.get("title", ""), "subtitle": g.get("subtitle", ""), "timer": bool(g.get("timer", True)), "ordered": bool(g.get("ordered", True)), "lang": "en" if g.get("lang") == "en" else "fr", "theme": clean_theme(g.get("theme")), "lives": max(0, min(9, int(g.get("lives", 0) or 0))),
             "worlds": [{"name": fold(w.get("name"), 15).upper() or "MONDE", "count": max(1, min(64, int(w.get("count", 1) or 1)))}
                        for w in (g.get("worlds") or [])[:8] if isinstance(w, dict)],
             "info": {str(k): {"bonus": max(0, min(64, int(v.get("bonus", 0) or 0))), "intro": clean_story(v.get("intro")), "outro": clean_story(v.get("outro"))}
@@ -497,10 +522,29 @@ def read_clips(pdir, game, warnings):
     return clips
 
 
+def theme_lines(t):
+    L = ["theme %s %s" % (k, v) for k, v in sorted(t["colors"].items(), key=lambda kv: int(kv[0]))]
+    if t["bgtop"] and t["bgbot"]:
+        L += ["bgtop " + t["bgtop"], "bgbot " + t["bgbot"]]
+    L += ["text %s=%s" % (k, v) for k, v in t["texts"].items()]
+    return L
+
+
+def theme_c(t):
+    """Données du thème pour les consoles (generated/scene_data.c)."""
+    cols = [("0x%X" % (0x1000000 | int(t["colors"][str(i)], 16))) if str(i) in t["colors"] else "0" for i in range(THEME_ROLES)]
+    bg = (t["bgtop"] and t["bgbot"])
+    tk = ", ".join('"%s"' % k for k in t["texts"]) or "0"
+    tv = ", ".join('"%s"' % v for v in t["texts"].values()) or "0"
+    return ('static const GameTheme theme = { { %s }, %s, %s, %d, { %s }, { %s } };\n'
+            'const GameTheme *game_theme(void) { return &theme; }') % (", ".join(cols), ("0x%X" % (0x1000000 | int(t["bgtop"], 16))) if bg else "0",
+                                                                      ("0x%X" % (0x1000000 | int(t["bgbot"], 16))) if bg else "0", len(t["texts"]), tk, tv)
+
+
 def game_text(game, level_texts, chars=()):
     out = ["title " + fold(game["title"] or "JEU", 40), "subtitle " + fold(game["subtitle"], 80), "timer %d" % (1 if game["timer"] else 0),
            "ordered %d" % (1 if game["ordered"] else 0), "lives %d" % game["lives"], "lang " + game["lang"],
-           *["world %d %s" % (w["count"], w["name"]) for w in game["worlds"]], "endtitle " + game["endtitle"], "endtext " + game["endtext"]]
+           *["world %d %s" % (w["count"], w["name"]) for w in game["worlds"]], "endtitle " + game["endtitle"], "endtext " + game["endtext"], *theme_lines(game["theme"])]
     lg = game["logo"]
     if lg and lg.get("runs"):
         out.append("logo %d %d" % (int(lg["w"]), int(lg["h"])))
@@ -591,6 +635,7 @@ def export(scene_path, out_path):
     L.append("int level_count(void) { return %d; }" % len(game["levels"]))
     L.append("const SceneData *level_open(int i) { return (i >= 0 && i < %d) ? g_levels[i] : 0; }" % len(game["levels"]))
     L.append("const GameMeta *game_meta(void) { return &meta; }")
+    L.append(theme_c(game["theme"]))
     L.append("void game_audio_setup(void) {")
     for slot, (rate, arr) in clips.items():
         L.append("  audio_set_clip_mu(%d, clip_%d, %d, %d);" % (slot, slot, len(arr), rate))
