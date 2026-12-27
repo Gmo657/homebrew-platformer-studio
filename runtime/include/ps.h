@@ -265,7 +265,7 @@ typedef struct { short x, y, w, h; int id; const char *label; } UiBtn;
 #define UI_H 240
 
 typedef struct {
-    int screen;                  /* 0 titre, 1 menu des niveaux, 2 jeu, 3 crédits, 4 fin du jeu, 5 histoire */
+    int screen;                  /* 0 titre, 1 menu des niveaux, 2 jeu, 3 crédits, 4 fin du jeu, 5 histoire, 6 configuration (joueurs, manettes, personnages) */
     int quality;                 /* qualité des effets (0..2) */
     int skin;                    /* personnage choisi (game_skin_*) */
     bool endPending;             /* le dernier niveau vient d'être terminé : afficher la fin */
@@ -282,13 +282,22 @@ typedef struct {
     float ax, ay;                /* axes précédents (fronts du menu) */
     const SceneData *sc;
     Game game;
-    int players;                 /* 1 ou 2 (Wii / Wii U : choix sur l'écran titre, haut / bas) */
+    int players;                 /* 1 ou 2 (Wii / Wii U : choix dans l'écran de configuration 6) */
+    int pad[2];                  /* 2 joueurs : numéro de la manette (source) de chaque joueur, -1 = pas encore associée */
+    int setupStep; float setupCool;   /* écran 6 : 0 nombre de joueurs, 1 association des manettes, 2 / 3 personnage du joueur 1 / 2 */
+    int skin2;                   /* personnage du joueur 2 */
     int storyLv; bool storyOut;  /* écran 5 : texte avant / après le niveau storyLv */
 } App;
 
 void app_init(App *a, int startLevel);          /* startLevel < 0 : écran titre */
 void app_update(App *a, const Input *in, float dt);
-void app_update2(App *a, const Input *in, const Input *in2, float dt);   /* in2 : 2e manette (mode 2 joueurs) */
+void app_update2(App *a, const Input *in, const Input *in2, float dt);
+/* Plusieurs manettes : src[0..n-1] = une entrée par manette physique (Wii : Wiimotes 0-3 puis manettes GameCube 0-3 ;
+ * Wii U : GamePad puis manettes sans fil). Les menus acceptent toutes les manettes ; en jeu, chaque joueur n'utilise que
+ * la manette qu'il a associée dans l'écran de configuration (appui sur A). */
+#define PS_MAX_SOURCES 12
+void app_update_multi(App *a, const Input *src, int n, float dt);
+void app_set_source_name(int i, const char *name);       /* nom affiché pour la manette i (« WIIMOTE 2 »…), facultatif */   /* in2 : 2e manette (mode 2 joueurs) */
 void app_set_multi(bool available);                                      /* la plateforme gère 2 manettes : l'écran titre propose « 2 JOUEURS » */
 void app_render(App *a);
 

@@ -70,22 +70,38 @@ int main(int argc, char **argv) {
     if (strncmp(mode, "skin", 4) == 0) { app.skin = atoi(mode + 4); game_set_skin(app.skin); }
     if (strcmp(mode, "story") == 0) { app.screen = 5; app.storyLv = 3; app.storyOut = true; }
     if (strcmp(mode, "credits") == 0) { in.reset = true; app_update(&app, &in, 1.0f / 60.0f); in.reset = false; }
-    bool two = strcmp(mode, "two") == 0;                           /* essai du mode 2 joueurs : le joueur 2 court à droite */
+    bool two = strcmp(mode, "two") == 0;      /* essai du mode 2 joueurs en passant par l'écran de configuration, avec 2 manettes simulées */
+    Input src[2];
+    #define SRC_RESET() do { memset(src, 0, sizeof src); src[0].px = src[0].py = src[1].px = src[1].py = -1; } while (0)
+    #define MTICK(N) do { for (int q_ = 0; q_ < (N); q_++) { app_update_multi(&app, src, 2, 1.0f / 60.0f); } SRC_RESET(); } while (0)
+    if (strncmp(mode, "setup", 5) == 0) {                          /* captures de l'écran de configuration : setup0 .. setup3 */
+        app_set_multi(true); app.screen = 6; app.setupStep = mode[5] - '0'; app.players = 2;
+        if (app.setupStep == 1) app.pad[0] = 1;
+        if (app.setupStep >= 2) { app.pad[0] = 1; app.pad[1] = 0; }
+    }
     if (two) {
-        app_set_multi(true); app.players = 2;
-        app.screen = 1; app.sel = 0; in.jumpPressed = true; app_update(&app, &in, 1.0f / 60.0f); in.jumpPressed = false;
-        if (app.screen == 5) { in.start = true; app_update(&app, &in, 1.0f / 60.0f); in.start = false; }
+        app_set_multi(true); SRC_RESET();
+        src[0].start = true; MTICK(1); MTICK(40);                           /* titre -> configuration */
+        src[0].lx = 1.0f; MTICK(1); MTICK(5);                               /* 2 joueurs */
+        src[0].jumpPressed = true; MTICK(1); MTICK(40);                     /* OK */
+        src[1].jumpPressed = true; MTICK(1); MTICK(30);                     /* la manette 2 devient le joueur 1 */
+        src[0].jumpPressed = true; MTICK(1); MTICK(40);                     /* la manette 1 devient le joueur 2 */
+        src[1].jumpPressed = true; MTICK(1); MTICK(30);                     /* personnage du joueur 1 */
+        src[0].jumpPressed = true; MTICK(1); MTICK(30);                     /* personnage du joueur 2 */
+        src[1].jumpPressed = true; MTICK(1); MTICK(2);                      /* niveau 1 */
+        if (app.screen == 5) { src[1].start = true; MTICK(1); MTICK(2); }
+        printf("pad: J1=manette %d, J2=manette %d, ecran=%d, deux=%d\n", app.pad[0], app.pad[1], app.screen, app.game.two);
     }
     for (int i = 0; i < frames; i++) {
         memset(&in, 0, sizeof in); in.px = in.py = -1;
         Input in2; memset(&in2, 0, sizeof in2); in2.px = in2.py = -1;
-        if (two) { in.ly = 1.0f; in2.lx = 0.0f; in2.ly = 0.7f; in2.jump = (i % 60) < 25; in2.jumpPressed = (i % 60) == 0; }
+        if (two) { src[1].ly = 1.0f; src[0].ly = 0.7f; src[0].jump = (i % 60) < 25; src[0].jumpPressed = (i % 60) == 0; }
         if (play) {
             in.ly = 1.0f; in.rx = rot;
             in.jump = (i % 50) < 20;
             in.jumpPressed = (i % 50) == 0;
         }
-        app_update2(&app, &in, two ? &in2 : 0, 1.0f / 60.0f);
+        if (two) { app_update_multi(&app, src, 2, 1.0f / 60.0f); SRC_RESET(); } else app_update2(&app, &in, 0, 1.0f / 60.0f);
     }
     app_render(&app);
     write_ppm(out, &fr);

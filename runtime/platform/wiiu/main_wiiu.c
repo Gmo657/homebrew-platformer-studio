@@ -3,8 +3,8 @@
  * si la détection échoue, repli sur OSScreenPutPixelEx (très lent mais correct).
  * Commandes : stick gauche = bouger, stick droit = caméra, A = saut, PLUS = pause, MINUS = recommencer / crédits,
  * écran tactile du GamePad = cliquer sur les boutons et les niveaux, HOME = quitter.
- * 2 joueurs : sur l'écran titre, haut / bas choisit « JOUEURS : 2 ». Le joueur 2 utilise une manette sans fil (Pro Controller,
- * Classic Controller, Wiimote + Nunchuk ou Wiimote seule) : stick / croix = bouger, A (Z du Nunchuk) = saut, MINUS / 1 = recommencer.
+ * 2 joueurs : START ouvre la configuration (nombre de joueurs, puis chaque joueur appuie sur A avec SA manette : GamePad,
+ * Pro Controller, Classic Controller, Wiimote + Nunchuk ou Wiimote seule), puis choisit son personnage.
  * NON TESTÉ sur console / Cemu : l'étape suivante possible est un rendu GX2 (texture plein écran). */
 #include <coreinit/screen.h>
 #include <coreinit/memdefaultheap.h>
@@ -21,6 +21,7 @@
 #include <padscore/kpad.h>
 #include <padscore/wpad.h>
 #include <string.h>
+#include <stdio.h>
 #include "ps.h"
 
 #define W 400
@@ -114,19 +115,22 @@ static void proc_shutdown(void) {
 
 static float dz(float v) { return (v > -0.12f && v < 0.12f) ? 0.0f : v; }
 
-/* Joueur 2 : première manette sans fil connectée (canal 0 de KPAD). Sans manette, l'Input reste vide (le héros attend). */
-static void read_player2(Input *in) {
+/* Une manette sans fil (canal 0-3 de KPAD) = une source. Non connectée : Input vide. */
+static void read_kpad(int chan, Input *in) {
     memset(in, 0, sizeof *in);
     in->px = in->py = -1;
     KPADStatus ks; KPADError kerr = KPAD_ERROR_OK;
     memset(&ks, 0, sizeof ks);
-    if (KPADReadEx((KPADChan)WPAD_CHAN_0, &ks, 1, &kerr) < 1 || kerr != KPAD_ERROR_OK) return;
+    if (KPADReadEx((KPADChan)chan, &ks, 1, &kerr) < 1 || kerr != KPAD_ERROR_OK) return;
     switch (ks.extensionType) {
     case WPAD_EXT_PRO_CONTROLLER:
         in->lx = dz(ks.pro.leftStick.x); in->ly = dz(ks.pro.leftStick.y);
         in->jump = (ks.pro.hold & WPAD_PRO_BUTTON_A) != 0;
         in->jumpPressed = (ks.pro.trigger & WPAD_PRO_BUTTON_A) != 0;
         in->reset = (ks.pro.trigger & WPAD_PRO_BUTTON_MINUS) != 0;
+        in->start = (ks.pro.trigger & WPAD_PRO_BUTTON_PLUS) != 0;
+        in->back = (ks.pro.trigger & WPAD_PRO_BUTTON_B) != 0;
+        in->rx = dz(ks.pro.rightStick.x); in->ry = dz(ks.pro.rightStick.y);
         break;
     case WPAD_EXT_CLASSIC:
     case WPAD_EXT_MPLUS_CLASSIC:
@@ -134,6 +138,9 @@ static void read_player2(Input *in) {
         in->jump = (ks.classic.hold & WPAD_CLASSIC_BUTTON_A) != 0;
         in->jumpPressed = (ks.classic.trigger & WPAD_CLASSIC_BUTTON_A) != 0;
         in->reset = (ks.classic.trigger & WPAD_CLASSIC_BUTTON_MINUS) != 0;
+        in->start = (ks.classic.trigger & WPAD_CLASSIC_BUTTON_PLUS) != 0;
+        in->back = (ks.classic.trigger & WPAD_CLASSIC_BUTTON_B) != 0;
+        in->rx = dz(ks.classic.rightStick.x); in->ry = dz(ks.classic.rightStick.y);
         break;
     case WPAD_EXT_NUNCHUK:
     case WPAD_EXT_MPLUS_NUNCHUK:
@@ -141,6 +148,8 @@ static void read_player2(Input *in) {
         in->jump = ((ks.hold | ks.nunchuk.hold) & (WPAD_BUTTON_A | WPAD_NUNCHUK_BUTTON_Z)) != 0;
         in->jumpPressed = ((ks.trigger | ks.nunchuk.trigger) & (WPAD_BUTTON_A | WPAD_NUNCHUK_BUTTON_Z)) != 0;
         in->reset = (ks.trigger & WPAD_BUTTON_1) != 0;
+        in->start = (ks.trigger & WPAD_BUTTON_2) != 0;
+        in->back = (ks.trigger & WPAD_BUTTON_B) != 0;
         break;
     default:                                              /* Wiimote seule, tenue verticalement */
         if (ks.hold & WPAD_BUTTON_UP) in->ly += 1.0f;
@@ -150,6 +159,8 @@ static void read_player2(Input *in) {
         in->jump = (ks.hold & WPAD_BUTTON_A) != 0;
         in->jumpPressed = (ks.trigger & WPAD_BUTTON_A) != 0;
         in->reset = (ks.trigger & WPAD_BUTTON_1) != 0;
+        in->start = (ks.trigger & WPAD_BUTTON_2) != 0;
+        in->back = (ks.trigger & WPAD_BUTTON_B) != 0;
         break;
     }
 }
@@ -173,7 +184,9 @@ int main(void) {
     gfx_soft_attach(&fr); gfx_init(0);
     static App app;
     app_init(&app, -1);
-    app_set_multi(true);                                  /* écran titre : haut / bas = 1 ou 2 joueurs */
+    app_set_multi(true);                                  /* START -> configuration : joueurs, manettes, personnages */
+    app_set_source_name(0, "GAMEPAD");
+    for (int i = 0; i < 4; i++) { char nm[16]; snprintf(nm, sizeof nm, "MANETTE %d", i + 1); app_set_source_name(1 + i, nm); }
     KPADInit();
     WPADEnableURCC(true);                                 /* Pro Controllers */
     OSTime last = OSGetTime();
@@ -211,8 +224,10 @@ int main(void) {
         float dt = (float)OSTicksToMicroseconds(now - last) / 1e6f;
         last = now;
         if (dt > 0.05f) dt = 0.05f;
-        Input in2; read_player2(&in2);
-        app_update2(&app, &in, &in2, dt);
+        Input src[5];
+        src[0] = in;                                           /* source 0 = GamePad, 1-4 = manettes sans fil */
+        for (int i = 0; i < 4; i++) read_kpad(i, &src[1 + i]);
+        app_update_multi(&app, src, 5, dt);
         app_render(&app);
 
         present(SCREEN_TV, tvBuf, tvSize, tvPitch, SCALE, OFF_X, OFF_Y);
