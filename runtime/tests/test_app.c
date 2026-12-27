@@ -73,17 +73,67 @@ int main(void) {
         open_sel(&a, &in);
         CHECK(a.screen == 2 && a.cur == b, "bonus ouvert avec assez de gemmes");
     }
-    /* 2 joueurs : le choix n'existe que si la plateforme a deux manettes ; haut / bas sur l'ecran titre */
-    app_init(&a, -1);
-    in.ly = -1.0f; app_update(&a, &in, 1 / 60.0f); in.ly = 0; app_update(&a, &in, 1 / 60.0f);
-    CHECK(a.players != 2, "pas de choix 2 joueurs sans deuxieme manette");
-    app_set_multi(true);
-    in.ly = -1.0f; app_update(&a, &in, 1 / 60.0f); in.ly = 0; app_update(&a, &in, 1 / 60.0f);
-    CHECK(a.players == 2, "haut / bas : 2 joueurs");
-    a.screen = 1; a.sel = 1; a.done[0] = true; open_sel(&a, &in);
-    CHECK(a.screen == 2 && a.game.two, "le niveau demarre a deux");
-    a.game.state = 1; a.game.time = 3.0f; app_update(&a, &in, 1 / 60.0f);
-    CHECK(!a.newRecord, "pas de record en mode 2 joueurs");
+    /* 2 joueurs : configuration (nombre, manettes, personnages) ; la manette de chaque joueur est celle ou A a ete presse */
+    {
+        Input sr[2]; Input z; memset(&z, 0, sizeof z); z.px = z.py = -1;
+        #define SRC0() do { sr[0] = z; sr[1] = z; } while (0)
+        #define TICKM(N) do { for (int q = 0; q < (N); q++) { app_update_multi(&a, sr, 2, 1 / 60.0f); } SRC0(); } while (0)
+        app_init(&a, -1); SRC0();
+        sr[0].start = true; TICKM(1); TICKM(2);
+        CHECK(a.screen == 1, "sans manettes multiples : START ouvre le menu des niveaux");
+        app_init(&a, -1); SRC0(); app_set_multi(true);
+        sr[0].start = true; TICKM(1); TICKM(40);
+        CHECK(a.screen == 6 && a.setupStep == 0, "START ouvre la configuration");
+        sr[1].lx = 1.0f; TICKM(1); TICKM(3);
+        CHECK(a.players == 2, "choix de 2 joueurs (n'importe quelle manette)");
+        sr[0].jumpPressed = true; TICKM(1); TICKM(40);
+        CHECK(a.setupStep == 1, "etape association des manettes");
+        sr[1].jumpPressed = true; TICKM(1); TICKM(40);
+        CHECK(a.pad[0] == 1 && a.pad[1] == -1, "la manette 2 devient le joueur 1");
+        sr[1].jumpPressed = true; TICKM(1);
+        CHECK(a.pad[1] == -1, "une manette deja associee ne devient pas le joueur 2");
+        TICKM(30); sr[0].jumpPressed = true; TICKM(1); TICKM(40);
+        CHECK(a.pad[0] == 1 && a.pad[1] == 0 && a.setupStep == 2, "la manette 1 devient le joueur 2");
+        int s1 = a.skin;
+        sr[0].lx = 1.0f; TICKM(1); TICKM(3);
+        CHECK(a.skin == s1 && a.setupStep == 2, "la manette du joueur 2 ne choisit pas le personnage du joueur 1");
+        sr[1].lx = 1.0f; TICKM(1); TICKM(3);
+        CHECK(a.skin != s1, "la manette du joueur 1 choisit son personnage");
+        sr[1].jumpPressed = true; TICKM(1); TICKM(40);
+        CHECK(a.setupStep == 3 && a.skin2 != a.skin, "personnage du joueur 2 : different du joueur 1");
+        int s2 = a.skin2;
+        sr[1].lx = 1.0f; TICKM(1); TICKM(3);
+        CHECK(a.skin2 == s2, "la manette du joueur 1 ne choisit pas le personnage du joueur 2");
+        sr[0].jumpPressed = true; TICKM(1); TICKM(40);
+        CHECK(a.screen == 1, "configuration terminee : menu des niveaux");
+        a.sel = 1; a.done[0] = true; sr[0].jumpPressed = true; TICKM(1);
+        if (a.screen == 5) { sr[0].start = true; TICKM(1); }
+        TICKM(2);
+        CHECK(a.screen == 2 && a.game.two, "le niveau demarre a deux");
+        float x1 = a.game.p.pos.x, z1 = a.game.p.pos.z, x2 = a.game.p2.pos.x, z2 = a.game.p2.pos.z;
+        for (int i = 0; i < 40; i++) { sr[0].ly = 1.0f; app_update_multi(&a, sr, 2, 1 / 60.0f); SRC0(); }          /* seule la manette 1 (= joueur 2) avance */
+        CHECK(fabsf(a.game.p.pos.z - z1) < 0.05f && fabsf(a.game.p.pos.x - x1) < 0.05f, "la manette du joueur 2 ne deplace pas le joueur 1");
+        CHECK(fabsf(a.game.p2.pos.z - z2) + fabsf(a.game.p2.pos.x - x2) > 1.0f, "la manette du joueur 2 deplace le joueur 2");
+        TICKM(90);                                                                                          /* le joueur 2 s'arrete */
+        x1 = a.game.p.pos.x; z1 = a.game.p.pos.z; x2 = a.game.p2.pos.x; z2 = a.game.p2.pos.z;
+        for (int i = 0; i < 40; i++) { sr[1].ly = 1.0f; app_update_multi(&a, sr, 2, 1 / 60.0f); SRC0(); }
+        CHECK(fabsf(a.game.p2.pos.z - z2) + fabsf(a.game.p2.pos.x - x2) < 0.05f, "la manette du joueur 1 ne deplace pas le joueur 2");
+        CHECK(fabsf(a.game.p.pos.z - z1) + fabsf(a.game.p.pos.x - x1) > 1.0f, "la manette du joueur 1 deplace le joueur 1");
+        a.game.state = 1; a.game.time = 3.0f; app_update_multi(&a, sr, 2, 1 / 60.0f);
+        CHECK(!a.newRecord, "pas de record en mode 2 joueurs");
+        /* retour : B depuis la 1re etape ramene au titre */
+        app_init(&a, -1); SRC0(); app_set_multi(true);
+        sr[0].start = true; TICKM(1); TICKM(40); sr[0].back = true; TICKM(1);
+        CHECK(a.screen == 0, "B quitte la configuration");
+        /* 1 joueur : toutes les manettes servent, puis choix du personnage */
+        app_init(&a, -1); SRC0(); app_set_multi(true);
+        sr[0].start = true; TICKM(1); TICKM(40); sr[1].jumpPressed = true; TICKM(1); TICKM(40);
+        CHECK(a.setupStep == 2 && a.players != 2, "1 joueur : directement le choix du personnage");
+        sr[1].jumpPressed = true; TICKM(1); TICKM(2);
+        CHECK(a.screen == 1, "1 joueur : menu des niveaux");
+        #undef SRC0
+        #undef TICKM
+    }
     app_set_multi(false);
 
     if (!fails) puts("OK : niveaux ordonnes, personnages, fin");

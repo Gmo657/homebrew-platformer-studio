@@ -167,6 +167,11 @@ static void text_center(int y, int scale, const char *s, uint32_t color, uint32_
 
 static uint32_t t_sky[PS_MAX_LEVELS];
 static char t_name[PS_MAX_LEVELS][30];
+static char s_srcName[PS_MAX_SOURCES][16];                    /* noms des manettes (facultatifs) */
+void app_set_source_name(int i, const char *n) { if (i < 0 || i >= PS_MAX_SOURCES) return; int k = 0; while (n && n[k] && k < 15) { s_srcName[i][k] = n[k]; k++; } s_srcName[i][k] = 0; }
+static float s_ax2;                                           /* front du stick de la manette d'un joueur (écran 6) */
+static int s_uih; static bool s_uiok;                         /* boutons tactiles de l'image : flèche / OK */
+static const Input *s_src; static int s_nsrc;                /* manettes de cette image (app_update_multi) */
 static bool s_multi;                                       /* la plateforme a deux manettes */
 void app_set_multi(bool on) { s_multi = on; }
 static int t_bonus[PS_MAX_LEVELS];                         /* gemmes nécessaires (0 = niveau normal) */
@@ -296,9 +301,15 @@ static const char *skin_name(int s) { return s < game_skin_count() ? game_skin_n
 static void apply_skin(const App *a) {                  /* héros en blocs (couleurs) ou personnage importé (squelette automatique) */
     if (a->skin < game_skin_count()) { game_set_skin(a->skin); game_set_character(0); }
     else game_set_character(game_char_mesh(a->skin - game_skin_count()));
-    int n = n_skins(), s2 = (a->skin + 1) % n;                  /* joueur 2 : le personnage suivant dans la liste */
+    int n = n_skins(), s2 = a->skin2 % n;                       /* joueur 2 : son propre personnage */
     if (s2 < game_skin_count()) { game_set_skin2(s2); game_set_character2(0); }
     else game_set_character2(game_char_mesh(s2 - game_skin_count()));
+}
+static void skin_step2(App *a, int d) {                  /* personnage du joueur 2 (différent de celui du joueur 1 s'il y a le choix) */
+    int n = n_skins();
+    a->skin2 = ((a->skin2 + d) % n + n) % n;
+    if (n > 1 && a->skin2 == a->skin) a->skin2 = ((a->skin2 + d) % n + n) % n;
+    apply_skin(a);
 }
 static void skin_step(App *a, int d) {
     int n = n_skins();
@@ -333,6 +344,8 @@ void app_init(App *a, int startLevel) {
     level_cache(a->nlev);
     if (game_char_count() > 0) a->skin = game_skin_count();          /* par défaut : le premier personnage importé */
     if (startLevel < 0) save_load(a);          /* progression : pas en mode « Ce niveau » de l'éditeur */
+    a->skin2 = (a->skin + 1) % n_skins();
+    a->pad[0] = a->pad[1] = -1;
     apply_skin(a);
     game_set_quality(a->quality);
     game_set_lives(game_meta() ? game_meta()->lives : 0);
@@ -365,16 +378,62 @@ static int tile_at(const App *a, int px, int py) {
     return -1;
 }
 
-void app_update(App *a, const Input *in_, float dt) { app_update2(a, in_, 0, dt); }
+void app_update(App *a, const Input *in_, float dt) { s_src = 0; s_nsrc = 0; app_update2(a, in_, 0, dt); }
+/* ---------- Configuration d'une partie (Wii / Wii U) : nombre de joueurs, manettes, personnages ---------- */
+static const Input *src_of(int i) { return (s_src && i >= 0 && i < s_nsrc) ? &s_src[i] : 0; }
+static void setup_update(App *a, const Input *in, int hx, int vy, bool ok, float dt) {
+    if (a->setupCool > 0) a->setupCool -= dt;
+    bool cool = a->setupCool > 0;
+    if (in->back && !cool) {                                    /* B : étape précédente */
+        a->setupCool = 0.25f;
+        if (a->setupStep == 0) a->screen = 0;
+        else if (a->setupStep == 1) { a->setupStep = 0; a->pad[0] = a->pad[1] = -1; }
+        else if (a->setupStep == 2) { a->setupStep = a->players == 2 ? 1 : 0; a->pad[0] = a->pad[1] = -1; }
+        else a->setupStep = 2;
+        return;
+    }
+    switch (a->setupStep) {
+    case 0:                                                     /* combien de joueurs ? */
+        if (hx || vy) a->players = a->players == 2 ? 1 : 2;
+        if (ok && !cool) { a->setupStep = a->players == 2 ? 1 : 2; a->setupCool = 0.4f; a->pad[0] = a->pad[1] = -1; }
+        break;
+    case 1:                                                     /* chaque joueur appuie sur A avec SA manette */
+        if (!cool) for (int i = 0; i < s_nsrc; i++) {
+            if (!s_src[i].jumpPressed || i == a->pad[0]) continue;
+            if (a->pad[0] < 0) { a->pad[0] = i; a->setupCool = 0.35f; }
+            else { a->pad[1] = i; a->setupCool = 0.4f; a->setupStep = 2; }
+            break;
+        }
+        break;
+    default: {                                                  /* choix du personnage du joueur concerné (2 : J1, 3 : J2) */
+        const Input *pi = a->players == 2 ? src_of(a->pad[a->setupStep == 3 ? 1 : 0]) : 0;
+        int h = hx; bool go = ok;
+        if (pi) {                                               /* 2 joueurs : seule la manette du joueur compte */
+            float hh = pi->lx + pi->rx; if (hh > 1) hh = 1; if (hh < -1) hh = -1;
+            h = s_uih ? s_uih : edge(hh, &s_ax2);
+            go = pi->jumpPressed || pi->start || s_uiok;                 /* le GamePad tactile reste utilisable */
+        }
+        if (h) { if (a->setupStep == 3) skin_step2(a, h); else skin_step(a, h); }
+        if (go && !cool) {
+            a->setupCool = 0.3f;
+            if (a->setupStep == 2 && a->players == 2) { if (a->skin2 == a->skin) skin_step2(a, 1); a->setupStep = 3; }
+            else { a->screen = 1; a->sel = 0; }
+        }
+    } }
+}
+
 void app_update2(App *a, const Input *in_, const Input *in2, float dt) {
+    int uih = 0; s_uih = 0; s_uiok = false;
     Input lin = *in_;                                       /* copie : un bouton tactile devient l'action clavier équivalente */
     const Input *in = &lin;
     if (lin.ui) {
         int u = lin.ui; lin.ui = 0;
+        if (u == UI_PLAY) s_uiok = true;
         if (u == UI_PLAY || u == UI_PAUSE || u == UI_NEXT) lin.start = true;
         else if (u == UI_CREDITS) lin.reset = true;
         else if (u == UI_BACK) lin.back = true;
         else if ((u == UI_SKINPREV || u == UI_SKINNEXT) && a->screen == 0) skin_step(a, u == UI_SKINNEXT ? 1 : -1);
+        else if ((u == UI_SKINPREV || u == UI_SKINNEXT) && a->screen == 6) uih = s_uih = u == UI_SKINNEXT ? 1 : -1;
         else if (u == UI_PGPREV && a->screen == 1) { a->sel -= 16; if (a->sel < 0) a->sel = 0; }
         else if (u == UI_PGNEXT && a->screen == 1) { a->sel += 16; if (a->sel >= a->nlev) a->sel = a->nlev - 1; }
         else if (u >= UI_LEVEL0 && a->screen == 1) { a->sel = u - UI_LEVEL0; lin.jumpPressed = true; }
@@ -384,17 +443,22 @@ void app_update2(App *a, const Input *in_, const Input *in2, float dt) {
     if (a->screen != 2) game_set_ghost(0, 0, false);
     float h = in->lx + in->rx; if (h > 1) h = 1; if (h < -1) h = -1;
     int hx = edge(h, &a->ax), vy = edge(in->ly, &a->ay);
+    if (uih) hx = uih;
     bool ok = in->jumpPressed || in->start;
 
     if (a->screen == 3 || a->screen == 4) {                 /* crédits, fin : n'importe quelle validation revient au titre */
         if (ok || in->back || in->click || in->reset) a->screen = 0;
     } else if (a->screen == 5) {                            /* histoire : texte avant / après le niveau */
         if (ok || in->back || in->click) { if (a->storyOut) after_win_menu(a); else start_level(a, a->storyLv); }
+    } else if (a->screen == 6) {
+        setup_update(a, in, hx, vy, ok, dt);
     } else if (a->screen == 0) {
         if (in->reset || (in->click && in->py >= 205)) a->screen = 3;
-        else if (hx) skin_step(a, hx);                       /* gauche / droite : choix du personnage */
-        else if (s_multi && vy) a->players = a->players == 2 ? 1 : 2;    /* haut / bas : 1 ou 2 joueurs */
-        else if (ok || in->click) { a->screen = 1; a->sel = 0; }
+        else if (hx && !s_multi) skin_step(a, hx);           /* gauche / droite : choix du personnage (sans manettes multiples) */
+        else if (ok || in->click) {
+            if (s_multi) { a->screen = 6; a->setupStep = 0; a->setupCool = 0.4f; a->pad[0] = a->pad[1] = -1; }      /* joueurs, manettes, personnages */
+            else { a->screen = 1; a->sel = 0; }
+        }
         else if (in->back) a->quit = true;
     } else if (a->screen == 1) {
         if (hx) a->sel += hx;
@@ -569,7 +633,7 @@ static void draw_title_screen(const App *a) {
     }
     if (m && m->subtitle && m->subtitle[0]) text_center(142, 1, m->subtitle, 0xFFFFFF, 0x203060);
     if (((int)(a->t * 2.0f)) % 2 == 0) text_center(155, 2, "APPUYEZ SUR START", 0xFFFFFF, 0x203060);
-    {                                                                  /* sélecteur de personnage : < apercu NOM > */
+    if (!s_multi) {                                                    /* sélecteur de personnage : < apercu NOM > (avec plusieurs manettes : écran de configuration) */
         const int x = 100, y = 176, w = 200, h = 34; int bl = ((int)(a->t * 3.0f)) & 1;
         panel(x, y, w, h);
         text_draw(x + 12 - bl * 2, y + 10, 2, "<", 0xFFE24A);
@@ -578,14 +642,62 @@ static void draw_title_screen(const App *a) {
         { const char *nm = skin_name(a->skin); int ns = text_width(nm, 2) <= 96 ? 2 : 1; text_draw(x + 70, y + (ns == 2 ? 10 : 13), ns, nm, 0xFFFFFF); }
     }
     { char hint[32]; hint[0] = 0; cat(hint, sizeof hint, PS_RESET_NAME); cat(hint, sizeof hint, ": CREDITS");
-      if (s_multi) {
-          text_center(205, 1, a->players == 2 ? "< HAUT/BAS >  JOUEURS : 2" : "< HAUT/BAS >  JOUEURS : 1", 0xFFE24A, 0x402000);
-          text_center(217, 1, hint, 0xFFFFFF, 0x203060);
-          text_center(229, 1, "HOMEBREW PLATFORMER STUDIO", 0xDDEEFF, 0xFFFFFFFF);
-      } else {
-          text_center(216, 1, hint, 0xFFFFFF, 0x203060);
-          text_center(228, 1, "HOMEBREW PLATFORMER STUDIO", 0xDDEEFF, 0xFFFFFFFF);
-      } }
+      text_center(216, 1, hint, 0xFFFFFF, 0x203060);
+      text_center(228, 1, "HOMEBREW PLATFORMER STUDIO", 0xDDEEFF, 0xFFFFFFFF); }
+}
+
+/* ---------- Configuration (écran 6) : joueurs, manettes, personnages ---------- */
+static void num_str(char *o, int v);
+static void draw_setup(const App *a) {
+    int st = a->setupStep, bl = ((int)(a->t * 3.0f)) & 1;
+    text_center(10, 2, "NOUVELLE PARTIE", 0xFFE24A, 0x402000);
+    char ln[48];
+    if (st == 0) {
+        text_center(40, 1, "COMBIEN DE JOUEURS ?", 0xFFFFFF, 0x203060);
+        for (int k = 0; k < 2; k++) {
+            const int x = 50 + k * 160, y = 62, w = 140, h = 104; bool sel = (a->players == 2) == (k == 1);
+            panel(x, y, w, h);
+            if (sel) { gfx_rect(x + 3, y + 3, w - 6, h - 6, 0x25417A); gfx_rect(x - 3, y - 3, w + 6, 3, 0xFFFFFF); gfx_rect(x - 3, y + h, w + 6, 3, 0xFFFFFF); gfx_rect(x - 3, y - 3, 3, h + 6, 0xFFFFFF); gfx_rect(x + w, y - 3, 3, h + 6, 0xFFFFFF); }
+            if (k == 0) draw_skin(gfx_rect, x + w / 2 - 12, y + 14, 2, a->skin, a->t);
+            else { draw_skin(gfx_rect, x + w / 2 - 38, y + 14, 2, a->skin, a->t); draw_skin(gfx_rect, x + w / 2 + 14, y + 14, 2, a->skin2, a->t + 1.0f); }
+            const char *lb = k == 0 ? "1 JOUEUR" : "2 JOUEURS";
+            text_draw(x + (w - text_width(lb, 2)) / 2, y + h - 24, 2, lb, sel ? 0xFFE24A : 0xFFFFFF);
+        }
+        text_center(184, 1, "< > : CHOISIR   A : OK   B : RETOUR", 0xFFFFFF, 0x203060);
+    } else if (st == 1) {
+        text_center(40, 1, "ASSOCIEZ LES MANETTES", 0xFFFFFF, 0x203060);
+        for (int k = 0; k < 2; k++) {
+            const int x = 50 + k * 160, y = 62, w = 140, h = 104; bool ready = a->pad[k] >= 0, cur = !ready && (k == 0 || a->pad[0] >= 0);
+            panel(x, y, w, h);
+            if (ready) gfx_rect(x + 3, y + 3, w - 6, h - 6, 0x1E5A34); else if (cur) gfx_rect(x + 3, y + 3, w - 6, h - 6, 0x25417A);
+            ln[0] = 0; cat(ln, sizeof ln, k == 0 ? "JOUEUR 1" : "JOUEUR 2");
+            text_draw(x + (w - text_width(ln, 2)) / 2, y + 10, 2, ln, k == 0 ? 0x6AB0FF : 0xFF7A7A);
+            if (ready) {
+                char nn[8]; ln[0] = 0;
+                if (a->pad[k] < PS_MAX_SOURCES && s_srcName[a->pad[k]][0]) cat(ln, sizeof ln, s_srcName[a->pad[k]]);
+                else { cat(ln, sizeof ln, "MANETTE "); num_str(nn, a->pad[k] + 1); cat(ln, sizeof ln, nn); }
+                text_draw(x + (w - text_width(ln, 1)) / 2, y + 48, 1, ln, 0xFFFFFF);
+                text_draw(x + (w - text_width("PRET !", 2)) / 2, y + 68, 2, "PRET !", 0x60FF80);
+            } else if (cur) {
+                if (!bl) { text_draw(x + (w - text_width("APPUYEZ SUR", 1)) / 2, y + 46, 1, "APPUYEZ SUR", 0xFFFFFF); text_draw(x + (w - text_width("A SUR VOTRE MANETTE", 1)) / 2, y + 60, 1, "A SUR VOTRE MANETTE", 0xFFE24A); }
+                else text_draw(x + (w - text_width("EN ATTENTE...", 1)) / 2, y + 54, 1, "EN ATTENTE...", 0xBBD0FF);
+            } else text_draw(x + (w - text_width("PLUS TARD", 1)) / 2, y + 54, 1, "PLUS TARD", 0x8090B0);
+        }
+        text_center(184, 1, "B : RETOUR", 0xFFFFFF, 0x203060);
+    } else {
+        bool p2 = st == 3; int sk = p2 ? a->skin2 : a->skin;
+        ln[0] = 0;
+        if (a->players == 2) cat(ln, sizeof ln, p2 ? "JOUEUR 2 : CHOISISSEZ VOTRE PERSONNAGE" : "JOUEUR 1 : CHOISISSEZ VOTRE PERSONNAGE");
+        else cat(ln, sizeof ln, "CHOISISSEZ VOTRE PERSONNAGE");
+        text_center(40, 1, ln, a->players == 2 ? (p2 ? 0xFF9A9A : 0x8EC4FF) : 0xFFFFFF, 0x203060);
+        const int x = 100, y = 62, w = 200, h = 108;
+        panel(x, y, w, h);
+        text_draw(x + 12 - bl * 2, y + 40, 3, "<", 0xFFE24A);
+        text_draw(x + w - 30 + bl * 2, y + 40, 3, ">", 0xFFE24A);
+        draw_skin(gfx_rect, x + w / 2 - 18, y + 10, 3, sk, a->t);
+        { const char *nm = skin_name(sk); int ns = text_width(nm, 2) <= 170 ? 2 : 1; text_draw(x + (w - text_width(nm, ns)) / 2, y + h - 22, ns, nm, 0xFFFFFF); }
+        text_center(184, 1, "< > : CHANGER   A : OK   B : RETOUR", 0xFFFFFF, 0x203060);
+    }
 }
 
 /* Cadenas des niveaux verrouillés (s = échelle) */
@@ -681,7 +793,7 @@ static void draw_menu(const App *a) {
     buf[k++] = (char)('0' + n % 10); buf[k++] = ' '; buf[k++] = '-'; buf[k++] = ' ';
     for (const char *p = t_name[a->sel]; *p && k < 46; p++) buf[k++] = *p;
     buf[k] = 0;
-    text_center(30, 1, buf, 0xFFE24A, 0x203060);
+    if (unlocked(a, a->sel)) text_center(30, 1, buf, 0xFFE24A, 0x203060);      /* verrouillé : le message prend sa place (sinon il couvrait les tuiles) */
     int nd = 0; for (int i = 0; i < a->nlev; i++) nd += a->done[i];
     for (int i = 0; i < a->nlev; i++) {
         int x, y; tile_pos(a, i, &x, &y);
@@ -713,7 +825,7 @@ static void draw_menu(const App *a) {
             int pj = a->sel - 1; while (pj > 0 && t_bonus[pj] > 0) pj--;
             cat(msg, sizeof msg, "TERMINEZ D'ABORD LE NIVEAU "); num_str(nn, pj + 1); cat(msg, sizeof msg, nn);
         }
-        text_center(216, 1, msg, 0xFFE24A, 0x402000);
+        text_center(30, 1, msg, 0xFFE24A, 0x402000);
     }
     char foot[32]; int f = 0;
     const char *t1 = "TERMINES ";
@@ -805,10 +917,40 @@ static void draw_play_overlay(const App *a) {
 /* ---------- Menu tactile (écran du bas, 320x240) ---------- */
 static int ui_cols(int n) { return n <= 4 ? 2 : (n <= 9 ? 3 : 4); }
 
+static void merge_inputs(Input *m, const Input *s, int n) {
+    memset(m, 0, sizeof *m); m->px = m->py = -1;
+    #define AX(F) do { if (fabsf(s[i].F) > fabsf(m->F)) m->F = s[i].F; } while (0)
+    #define BT(F) do { if (s[i].F) m->F = true; } while (0)
+    for (int i = 0; i < n; i++) {
+        AX(lx); AX(ly); AX(rx); AX(ry); AX(dyaw); AX(dpitch); AX(dzoom);
+        BT(jump); BT(jumpPressed); BT(reset); BT(start); BT(back); BT(click);
+        if (m->px < 0 && s[i].px >= 0) { m->px = s[i].px; m->py = s[i].py; }
+        if (!m->ui && s[i].ui) m->ui = s[i].ui;
+    }
+    #undef AX
+    #undef BT
+}
+void app_update_multi(App *a, const Input *src, int n, float dt) {
+    if (n > PS_MAX_SOURCES) n = PS_MAX_SOURCES;
+    s_src = src; s_nsrc = n;
+    Input m, in2; merge_inputs(&m, src, n); memset(&in2, 0, sizeof in2); in2.px = in2.py = -1;
+    bool two = a->screen == 2 && !a->paused && a->game.two && src_of(a->pad[0]) && src_of(a->pad[1]) && a->pad[0] != a->pad[1];
+    if (two) {                                              /* en jeu à deux : chaque joueur n'a que sa propre manette (menus et pause : toutes) */
+        const Input *p1 = &src[a->pad[0]], *p2 = &src[a->pad[1]];
+        m.lx = p1->lx; m.ly = p1->ly; m.rx = p1->rx; m.ry = p1->ry; m.dzoom = p1->dzoom; m.jump = p1->jump; m.jumpPressed = p1->jumpPressed; m.reset = p1->reset;
+        in2.lx = p2->lx; in2.ly = p2->ly; in2.jump = p2->jump; in2.jumpPressed = p2->jumpPressed; in2.reset = p2->reset;
+    }
+    app_update2(a, &m, two ? &in2 : 0, dt);
+}
+
 int app_ui_buttons(const App *a, UiBtn *o, int max) {
     int n = 0;
     #define B(X, Y, W, H, ID, LAB) do { if (n < max) { o[n].x = X; o[n].y = Y; o[n].w = W; o[n].h = H; o[n].id = ID; o[n].label = LAB; n++; } } while (0)
     if (a->screen == 0) { B(50, 66, 220, 52, UI_PLAY, "JOUER"); B(50, 124, 220, 38, UI_CREDITS, "CREDITS"); B(30, 178, 60, 44, UI_SKINPREV, "<"); B(230, 178, 60, 44, UI_SKINNEXT, ">"); }
+    else if (a->screen == 6) {
+        B(8, 208, 100, 26, UI_BACK, "RETOUR");
+        if (a->setupStep != 1) { B(20, 96, 60, 60, UI_SKINPREV, "<"); B(240, 96, 60, 60, UI_SKINNEXT, ">"); B(110, 170, 100, 44, UI_PLAY, "OK"); }
+    }
     else if (a->screen == 3) B(50, 170, 220, 48, UI_BACK, "RETOUR");
     else if (a->screen == 4 || a->screen == 5) B(50, 170, 220, 48, UI_BACK, "CONTINUER");
     else if (a->screen == 1) {
@@ -857,6 +999,25 @@ void app_ui_draw(const App *a, void (*rect)(int, int, int, int, uint32_t)) {
         text_draw((UI_W - text_width(ttl, 2)) / 2, 40, 2, ttl, 0xFFE24A);
         text_draw((UI_W - text_width(t_name[a->storyLv], 1)) / 2, 66, 1, t_name[a->storyLv], 0xBBD0FF);
         text_draw((UI_W - text_width(a->storyOut ? "BRAVO !" : "PREPAREZ-VOUS !", 2)) / 2, 100, 2, a->storyOut ? "BRAVO !" : "PREPAREZ-VOUS !", 0xFFFFFF);
+    } else if (a->screen == 6) {
+        int st = a->setupStep; char ln[40];
+        text_draw((UI_W - text_width("NOUVELLE PARTIE", 2)) / 2, 14, 2, "NOUVELLE PARTIE", 0xFFE24A);
+        if (st == 0) {
+            text_draw((UI_W - text_width("COMBIEN DE JOUEURS ?", 1)) / 2, 50, 1, "COMBIEN DE JOUEURS ?", 0xBBD0FF);
+            text_draw((UI_W - text_width(a->players == 2 ? "2" : "1", 4)) / 2, 106, 4, a->players == 2 ? "2" : "1", 0xFFFFFF);
+            text_draw((UI_W - text_width(a->players == 2 ? "JOUEURS" : "JOUEUR", 1)) / 2, 146, 1, a->players == 2 ? "JOUEURS" : "JOUEUR", 0xFFE24A);
+        } else if (st == 1) {
+            ln[0] = 0; cat(ln, sizeof ln, a->pad[0] < 0 ? "JOUEUR 1 : APPUYEZ SUR A" : "JOUEUR 2 : APPUYEZ SUR A");
+            text_draw((UI_W - text_width(ln, 1)) / 2, 80, 1, ln, 0xFFFFFF);
+            text_draw((UI_W - text_width("SUR VOTRE MANETTE", 1)) / 2, 96, 1, "SUR VOTRE MANETTE", 0xFFE24A);
+            if (a->pad[0] >= 0) text_draw((UI_W - text_width("JOUEUR 1 : PRET !", 1)) / 2, 130, 1, "JOUEUR 1 : PRET !", 0x60FF80);
+        } else {
+            bool p2 = st == 3; int sk = p2 ? a->skin2 : a->skin;
+            ln[0] = 0; cat(ln, sizeof ln, a->players == 2 ? (p2 ? "JOUEUR 2" : "JOUEUR 1") : "PERSONNAGE");
+            text_draw((UI_W - text_width(ln, 2)) / 2, 44, 2, ln, p2 ? 0xFF9A9A : 0xFFFFFF);
+            draw_skin(rect, 148, 98, 2, sk, a->t);
+            text_draw((UI_W - text_width(skin_name(sk), 1)) / 2, 156, 1, skin_name(sk), 0xFFE24A);
+        }
     } else if (a->screen == 0 || a->screen == 3 || a->screen == 4) {
         const char *t = (a->screen == 4 && m && m->endTitle && m->endTitle[0]) ? m->endTitle : (m && m->title && m->title[0]) ? m->title : "JEU";
         int sc = 2; while (sc > 1 && text_width(t, sc) > 300) sc--;
@@ -951,6 +1112,7 @@ void app_render(App *a) {
     else if (a->screen == 3) draw_credits(a);
     else if (a->screen == 4) draw_ending(a);
     else if (a->screen == 5) draw_story(a);
+    else if (a->screen == 6) draw_setup(a);
     else draw_menu(a);
     gfx_end();
 }
