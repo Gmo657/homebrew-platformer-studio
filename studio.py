@@ -117,7 +117,7 @@ def game_info(name):
         pp = os.path.join(pdir, "audio", "%s.pcm" % k)
         if str(k).isdigit() and os.path.isfile(pp):
             audio[k] = {"rate": int(m.get("rate", 32000)), "name": clean_text(m.get("name", "son"), 40), "n": os.path.getsize(pp) // 2}
-    return {"title": g["title"], "subtitle": g["subtitle"], "timer": g["timer"], "characters": chars_info(name), "ordered": g.get("ordered", True), "lives": g.get("lives", 0), "worlds": g["worlds"], "endtitle": g.get("endtitle", ""), "endtext": g.get("endtext", ""), "logo": g["logo"], "levels": levels, "audio": audio}
+    return {"title": g["title"], "subtitle": g["subtitle"], "timer": g["timer"], "characters": chars_info(name), "ordered": g.get("ordered", True), "lives": g.get("lives", 0), "worlds": g["worlds"], "endtitle": g.get("endtitle", ""), "endtext": g.get("endtext", ""), "lang": g.get("lang", "fr"), "logo": g["logo"], "levels": levels, "audio": audio}
 
 
 def set_game_fields(name, d):
@@ -162,6 +162,8 @@ def set_game_fields(name, d):
                 info[fn] = rec
             else:
                 info.pop(fn, None)
+    if "lang" in d:
+        g["lang"] = "en" if d["lang"] == "en" else "fr"
     if "endtitle" in d:
         g["endtitle"] = clean_text(d["endtitle"], 40)
     if "endtext" in d:

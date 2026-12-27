@@ -95,6 +95,7 @@ typedef struct {
     const char *endTitle, *endText;                                  /* écran de fin ; endText : lignes séparées par '|' */
     int lives;                                                       /* vies par niveau (0 = illimitées) */
     int nworlds; const char *wname[8]; unsigned char wcount[8];      /* mondes : groupes de niveaux consécutifs */
+    int lang;                                                        /* langue des textes du jeu : 0 = français, 1 = anglais */
 } GameMeta;
 
 const GameMeta  *game_meta(void);
@@ -297,6 +298,8 @@ void app_update2(App *a, const Input *in, const Input *in2, float dt);
  * la manette qu'il a associée dans l'écran de configuration (appui sur A). */
 #define PS_MAX_SOURCES 12
 void app_update_multi(App *a, const Input *src, int n, float dt);
+void app_set_lang(int lang);                              /* force la langue (0 = FR, 1 = EN, -1 = celle du jeu) */
+int  app_lang(void);
 void app_set_source_name(int i, const char *name);       /* nom affiché pour la manette i (« WIIMOTE 2 »…), facultatif */   /* in2 : 2e manette (mode 2 joueurs) */
 void app_set_multi(bool available);                                      /* la plateforme gère 2 manettes : l'écran titre propose « 2 JOUEURS » */
 void app_render(App *a);

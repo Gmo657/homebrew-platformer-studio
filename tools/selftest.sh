@@ -74,6 +74,7 @@ PY
 
 echo "== générateur de niveau aléatoire + bibliothèque de morceaux (faisabilité)"
 if command -v node >/dev/null 2>&1; then node tools/test_pieces.js || fail "générateur de niveaux"; else echo "(node absent : test ignoré)"; fi
+if command -v node >/dev/null 2>&1; then node tools/test_i18n.js || fail "traduction de l'éditeur"; fi
 
 echo "== plus de 16 niveaux (40 niveaux, pages du menu tactile)"
 rm -rf projects/_big && python3 - <<'PY' || fail "projet 40 niveaux"

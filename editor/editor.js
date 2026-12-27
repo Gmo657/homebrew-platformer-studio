@@ -576,7 +576,7 @@ async function loadGame() {
   gameInfo = await api("game");
   if (curLevel >= gameInfo.levels.length) curLevel = 0;
   $("#gTitle").value = gameInfo.title || ""; $("#gSub").value = gameInfo.subtitle || ""; $("#gTimer").checked = gameInfo.timer !== false;
-  $("#gOrdered").checked = gameInfo.ordered !== false; $("#gLives").value = gameInfo.lives || 0; $("#gEndTitle").value = gameInfo.endtitle || ""; $("#gEndText").value = (gameInfo.endtext || "").replace(/\|/g, "\n");
+  $("#gLang").value = gameInfo.lang === "en" ? "en" : "fr"; $("#gOrdered").checked = gameInfo.ordered !== false; $("#gLives").value = gameInfo.lives || 0; $("#gEndTitle").value = gameInfo.endtitle || ""; $("#gEndText").value = (gameInfo.endtext || "").replace(/\|/g, "\n");
   $("#gWorlds").value = (gameInfo.worlds || []).map((w) => `${w.name}, ${w.count}`).join("\n");
   fillLevelInfo();
   renderChars(); renderTiles(); drawLogo(); renderSounds();
@@ -708,6 +708,7 @@ function bindGame() {
   $("#gOrdered").addEventListener("change", () => api("game", { ordered: $("#gOrdered").checked }));
   $("#gWorlds").addEventListener("change", saveWorlds);
   for (const id of ["#liBonus", "#liIntro", "#liOutro"]) $(id).addEventListener("change", saveLevelInfo);
+  $("#gLang").addEventListener("change", () => api("game", { lang: $("#gLang").value }));
   $("#gEndTitle").addEventListener("change", () => api("game", { endtitle: $("#gEndTitle").value }));
   $("#gEndText").addEventListener("change", () => api("game", { endtext: $("#gEndText").value }));
   $("#logoFile").addEventListener("change", (e) => e.target.files[0] && importLogo(e.target.files[0]));

@@ -48,7 +48,7 @@ static void copy_rest(const char *p, const char *e, char *out, int cap) {
 
 bool game_parse(const char *text, int len) {
     s_text = text; s_n = 0; s_cn = 0; s_cloaded = -1; s_title[0] = s_sub[0] = 0;
-    s_meta.title = s_title; s_meta.subtitle = s_sub; s_meta.logoW = s_meta.logoH = 0; s_meta.logo = s_logo; s_meta.nlogo = 0; s_meta.timer = true; s_meta.ordered = true; s_meta.lives = 0; s_meta.nworlds = 0;
+    s_meta.title = s_title; s_meta.subtitle = s_sub; s_meta.logoW = s_meta.logoH = 0; s_meta.logo = s_logo; s_meta.nlogo = 0; s_meta.timer = true; s_meta.ordered = true; s_meta.lives = 0; s_meta.nworlds = 0; s_meta.lang = 0;
     set_str(s_endt, "FELICITATIONS !"); set_str(s_endx, "VOUS AVEZ TERMINE TOUS LES NIVEAUX.|MERCI D'AVOIR JOUE !"); s_meta.endTitle = s_endt; s_meta.endText = s_endx;
     const char *p = text, *end = text + len;
     int cur = -1, ccur = -1;
@@ -78,6 +78,7 @@ bool game_parse(const char *text, int len) {
                 q = p + 5; int k = s_meta.nworlds++; s_wc[k] = (unsigned char)to_int(&q, le);
                 copy_rest(q, le, s_wn[k], sizeof s_wn[k]); s_meta.wname[k] = s_wn[k]; s_meta.wcount[k] = s_wc[k];
             }
+            else if (starts(p, le, "lang")) { q = p + 4; while (q < le && *q == ' ') q++; s_meta.lang = (q + 1 < le && q[0] == 'e' && q[1] == 'n') ? 1 : 0; }
             else if (starts(p, le, "lives")) { q = p + 5; s_meta.lives = to_int(&q, le); }
             else if (starts(p, le, "endtitle")) copy_rest(p + 8, le, s_endt, sizeof s_endt);
             else if (starts(p, le, "endtext")) copy_rest(p + 7, le, s_endx, sizeof s_endx);
