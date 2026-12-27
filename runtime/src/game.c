@@ -65,6 +65,8 @@ static const Skin SKINS[] = {
 static int s_skin, s_skin2 = 1, s_players = 1;
 int game_skin_count(void) { return N_SKINS; }
 const char *game_skin_name(int i) { return SKINS[(i % N_SKINS + N_SKINS) % N_SKINS].name; }
+static bool s_race;
+void game_set_race(bool race) { s_race = race; }
 void game_set_players(int n) { s_players = n >= 2 ? 2 : 1; }
 void game_set_skin2(int i) { s_skin2 = (i % N_SKINS + N_SKINS) % N_SKINS; }
 void game_set_skin(int i) { s_skin = (i % N_SKINS + N_SKINS) % N_SKINS; }
@@ -204,7 +206,8 @@ void game_init(Game *g, const SceneData *sc) {
     g->respawnPos = sc->start;
     g->cpIdx = -1;
     respawn(g);
-    if (s_players == 2) { g->two = true; g->p2 = g->p; swap_players(g); respawn(g); swap_players(g); }       /* joueur 2 : même départ, un pas à droite */
+    g->race = false; g->winner = 0;
+    if (s_players == 2) { g->two = true; g->race = s_race; g->p2 = g->p; swap_players(g); respawn(g); swap_players(g); }       /* joueur 2 : même départ, un pas à droite */
     for (int i = 0; i < sc->nenemies && i < PS_MAX_ENEMIES; i++) {
         g->en[i].pos = sc->enemies[i].pos;
         g->en[i].alive = true;
@@ -343,7 +346,7 @@ void game_update2(Game *g, const Input *in, const Input *in2, float dt) {
         static const Input idle;
         swap_players(g); player_pass(g, in2 ? in2 : &idle, dt, false); swap_players(g);
         float ex = g->p2.pos.x - g->p.pos.x, ez = g->p2.pos.z - g->p.pos.z;
-        if (ex * ex + ez * ez > 22.0f * 22.0f || fabsf(g->p2.pos.y - g->p.pos.y) > 16.0f) {      /* trop loin : le joueur 2 rejoint le 1 */
+        if (!g->race && (ex * ex + ez * ez > 22.0f * 22.0f || fabsf(g->p2.pos.y - g->p.pos.y) > 16.0f)) {      /* trop loin : le joueur 2 rejoint le 1 */
             g->p2.pos = v3(g->p.pos.x + 1.0f, g->p.pos.y, g->p.pos.z); g->p2.vel = v3(0, 0, 0);
         }
     }
@@ -574,7 +577,7 @@ static void player_pass(Game *g, const Input *in, float dt, bool primary) {
     /* Arrivée */
     if (sc->hasGoal && !bossAlive) {
         float gx = p->pos.x - sc->goal.x, gz = p->pos.z - sc->goal.z, gy = p->pos.y - sc->goal.y;
-        if (gx * gx + gz * gz < 1.4f * 1.4f && gy > -1.0f && gy < 3.5f) { g->state = 1; g->stateT = 0; audio_play(SFX_WIN); }
+        if (gx * gx + gz * gz < 1.4f * 1.4f && gy > -1.0f && gy < 3.5f) { g->state = 1; g->stateT = 0; g->winner = g->pass2 ? 2 : 1; audio_play(SFX_WIN); }
     }
 
 }

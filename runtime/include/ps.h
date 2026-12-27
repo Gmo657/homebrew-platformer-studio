@@ -199,6 +199,7 @@ typedef struct {
     int lives;                  /* vies restantes (0 = illimitées) */
     Vec3 mpos[PS_MAX_MOVERS];   /* position courante des plateformes mobiles */
     Vec3 mprev[PS_MAX_MOVERS];  /* position à l'image précédente (le 2e joueur est emporté lui aussi) */
+    bool race; int winner;      /* course à 2 : le premier arrivé gagne (winner = 1 ou 2, 0 = personne) ; pas de téléportation du retardataire */
     Player p2; bool two, pass2; /* mode 2 joueurs (Wii / Wii U) : le 2e héros, partagé caméra, vies et pouvoirs */
     int state;           /* 0 = jeu, 1 = niveau gagné, 2 = plus de vies */
     bool finished;       /* vrai 2,5 s après la victoire : l'appli peut changer d'écran */
@@ -220,6 +221,7 @@ void game_set_quality(int q);        /* 0 basse, 1 moyenne, 2 haute (ciel, textu
 int  game_quality(void);
 void game_update(Game *g, const Input *in, float dt);
 void game_update2(Game *g, const Input *in, const Input *in2, float dt);      /* 2 joueurs : in2 pilote le deuxième héros (si game_set_players(2)) */
+void game_set_race(bool race);                 /* avec 2 joueurs : course (vrai) ou coopération (faux) ; s'applique au prochain game_init */
 void game_set_players(int n);                  /* 1 ou 2 : s'applique au prochain game_init */
 void game_set_skin2(int i);                    /* héros en blocs du joueur 2 */
 void game_set_character2(const Mesh *m);       /* ou personnage importé (NULL = héros en blocs) */
@@ -294,6 +296,7 @@ typedef struct {
     float ax, ay;                /* axes précédents (fronts du menu) */
     const SceneData *sc;
     Game game;
+    bool race;                   /* 2 joueurs : course (le premier arrivé gagne) au lieu de la coopération */
     int players;                 /* 1 ou 2 (Wii / Wii U : choix dans l'écran de configuration 6) */
     int pad[2];                  /* 2 joueurs : numéro de la manette (source) de chaque joueur, -1 = pas encore associée */
     int setupStep; float setupCool;   /* écran 6 : 0 nombre de joueurs, 1 association des manettes, 2 / 3 personnage du joueur 1 / 2 */

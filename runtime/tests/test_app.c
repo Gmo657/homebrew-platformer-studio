@@ -85,7 +85,13 @@ int main(void) {
         sr[0].start = true; TICKM(1); TICKM(40);
         CHECK(a.screen == 6 && a.setupStep == 0, "START ouvre la configuration");
         sr[1].lx = 1.0f; TICKM(1); TICKM(3);
-        CHECK(a.players == 2, "choix de 2 joueurs (n'importe quelle manette)");
+        CHECK(a.players == 2 && !a.race, "choix de 2 joueurs en coop (n'importe quelle manette)");
+        sr[1].lx = 1.0f; TICKM(1); TICKM(3);
+        CHECK(a.players == 2 && a.race, "deuxieme appui : course");
+        sr[1].lx = 1.0f; TICKM(1); TICKM(3);
+        CHECK(a.players == 1 && !a.race, "troisieme appui : retour a 1 joueur");
+        sr[1].lx = 1.0f; TICKM(1); TICKM(3);
+        CHECK(a.players == 2 && !a.race, "quatrieme appui : coop de nouveau");
         sr[0].jumpPressed = true; TICKM(1); TICKM(40);
         CHECK(a.setupStep == 1, "etape association des manettes");
         sr[1].jumpPressed = true; TICKM(1); TICKM(40);
