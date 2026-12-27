@@ -131,6 +131,7 @@ static const struct { const char *fr, *en; } TR_TAB[] = {
     { "A: CONTINUER", "A: CONTINUE" },
     { "FANTOME", "GHOST" },
     { "NIVEAU TERMINE", "LEVEL COMPLETE" },
+    { "COOP", "CO-OP" }, { "COURSE", "RACE" }, { "JOUEUR ", "PLAYER " }, { " GAGNE !", " WINS!" },
     { "TEMPS ", "TIME " },
     { "START: CONTINUER", "START: CONTINUE" },
     { "NOUVEAU RECORD!", "NEW RECORD!" },
@@ -388,6 +389,7 @@ static void start_level(App *a, int i) {
     a->sc = s; a->cur = i;
     gfx_level(s);
     game_set_players(s_multi && a->players == 2 && !a->direct ? 2 : 1);
+    game_set_race(a->race);
     game_init(&a->game, s);
     a->screen = 2; a->paused = false; a->winSaved = false; a->newRecord = false;
     audio_music_slot(CLIP_LEVEL0 + i);
@@ -517,7 +519,11 @@ static void setup_update(App *a, const Input *in, int hx, int vy, bool ok, float
     }
     switch (a->setupStep) {
     case 0:                                                     /* combien de joueurs ? */
-        if (hx || vy) a->players = a->players == 2 ? 1 : 2;
+        if (hx || vy) {                                        /* 1 joueur -> 2 joueurs coop -> 2 joueurs course */
+            int m = a->players != 2 ? 0 : a->race ? 2 : 1;
+            m = (m + (hx < 0 || vy < 0 ? 2 : 1)) % 3;
+            a->players = m ? 2 : 1; a->race = m == 2;
+        }
         if (ok && !cool) { a->setupStep = a->players == 2 ? 1 : 2; a->setupCool = 0.4f; a->pad[0] = a->pad[1] = -1; }
         break;
     case 1:                                                     /* chaque joueur appuie sur A avec SA manette */
@@ -778,14 +784,16 @@ static void draw_setup(const App *a) {
     char ln[48];
     if (st == 0) {
         text_center(40, 1, "COMBIEN DE JOUEURS ?", 0xFFFFFF, 0x203060);
-        for (int k = 0; k < 2; k++) {
-            const int x = 50 + k * 160, y = 62, w = 140, h = 104; bool sel = (a->players == 2) == (k == 1);
+        for (int k = 0; k < 3; k++) {
+            const int x = 14 + k * 129, y = 62, w = 118, h = 104; bool sel = (a->players == 2 ? (a->race ? 2 : 1) : 0) == k;
             panel(x, y, w, h);
             if (sel) { gfx_rect(x + 3, y + 3, w - 6, h - 6, 0x25417A); gfx_rect(x - 3, y - 3, w + 6, 3, 0xFFFFFF); gfx_rect(x - 3, y + h, w + 6, 3, 0xFFFFFF); gfx_rect(x - 3, y - 3, 3, h + 6, 0xFFFFFF); gfx_rect(x + w, y - 3, 3, h + 6, 0xFFFFFF); }
             if (k == 0) draw_skin(ps_rect_raw, x + w / 2 - 12, y + 14, 2, a->skin, a->t);
             else { draw_skin(ps_rect_raw, x + w / 2 - 38, y + 14, 2, a->skin, a->t); draw_skin(ps_rect_raw, x + w / 2 + 14, y + 14, 2, a->skin2, a->t + 1.0f); }
-            const char *lb = k == 0 ? "1 JOUEUR" : "2 JOUEURS";
-            text_draw(x + (w - text_width(lb, 2)) / 2, y + h - 24, 2, lb, sel ? 0xFFE24A : 0xFFFFFF);
+            const char *lb = k == 0 ? "1 JOUEUR" : "2 JOUEURS", *l2 = k == 1 ? "COOP" : k == 2 ? "COURSE" : 0;
+            uint32_t c = sel ? 0xFFE24A : 0xFFFFFF;
+            if (l2) { text_draw(x + (w - text_width(lb, 1)) / 2, y + h - 40, 1, lb, 0xBBD0FF); text_draw(x + (w - text_width(l2, 2)) / 2, y + h - 26, 2, l2, c); }
+            else text_draw(x + (w - text_width(lb, 2)) / 2, y + h - 26, 2, lb, c);
         }
         text_center(184, 1, "< > : CHOISIR   A : OK   B : RETOUR", 0xFFFFFF, 0x203060);
     } else if (st == 1) {
@@ -1004,7 +1012,8 @@ static void draw_play_overlay(const App *a) {
     }
     if (g->state == 1) {
         panel(90, 60, 220, a->timerOn ? 104 : 78);
-        text_center(70, 2, "NIVEAU TERMINE", 0xFFE24A, 0x402000);
+        if (g->race) { char w[32]; w[0] = 0; cat(w, sizeof w, "JOUEUR "); { int n = 0; while (w[n]) n++; w[n] = (char)('0' + g->winner); w[n + 1] = 0; } cat(w, sizeof w, " GAGNE !"); text_center(70, 2, w, g->winner == 1 ? 0x6AB0FF : 0xFF7A7A, 0x203060); }
+        else text_center(70, 2, "NIVEAU TERMINE", 0xFFE24A, 0x402000);
         char l[40]; l[0] = 0; cat(l, sizeof l, "TEMPS "); cat(l, sizeof l, t);
         if (!a->timerOn) text_center(104, 1, "START: CONTINUER", 0xBBD0FF, 0xFFFFFFFF);
         else text_center(100, 1, l, 0xFFFFFF, 0x203060);
@@ -1191,7 +1200,12 @@ void app_ui_draw(const App *a, void (*rect)(int, int, int, int, uint32_t)) {
             char t[16]; fmt_time(t, a->game.time);
             text_draw((UI_W - text_width(t, 3)) / 2, 90, 3, t, 0xBBD0FF);
         }
-        if (a->game.state == 1) text_draw((UI_W - text_width("NIVEAU TERMINE", 2)) / 2, 122, 2, "NIVEAU TERMINE", 0x60FF80);
+        if (a->game.state == 1) {
+            char w[32]; w[0] = 0;
+            if (a->game.race) { cat(w, sizeof w, "JOUEUR "); { int n = 0; while (w[n]) n++; w[n] = (char)('0' + a->game.winner); w[n + 1] = 0; } cat(w, sizeof w, " GAGNE !"); }
+            else cat(w, sizeof w, "NIVEAU TERMINE");
+            text_draw((UI_W - text_width(w, 2)) / 2, 122, 2, w, 0x60FF80);
+        }
         if (a->game.state == 2) text_draw((UI_W - text_width("PLUS DE VIES", 2)) / 2, 122, 2, "PLUS DE VIES", 0xFF6070);
     }
     for (int i = 0; i < n; i++) {

@@ -153,9 +153,22 @@ int main(void) {
       for (int i = 0; i < 5; i++) game_update2(&g6, &a1, &a2, 1 / 60.0f);
       CHECK(g6.state == 1, "l'arrivee compte pour l'equipe");
     }
-    game_set_players(1);
+    /* 9. course : le premier arrive gagne, le retardataire n'est pas teleporte */
+    game_set_race(true); game_init(&g6, &sc6);
+    CHECK(g6.two && g6.race && g6.winner == 0, "mode course initialise");
+    { Input a1 = none(), a2 = none();
+      g6.p2.pos = v3(50, 0, 0); game_update2(&g6, &a1, &a2, 1 / 60.0f);
+      CHECK(g6.p2.pos.x > 40.0f, "en course, le retardataire n'est pas teleporte");
+      g6.p.pos = v3(0, 0, 0); g6.p2.pos = v3(12, 0, 0); g6.p2.vel = v3(0, 0, 0);
+      for (int i = 0; i < 5; i++) game_update2(&g6, &a1, &a2, 1 / 60.0f);
+      CHECK(g6.state == 1 && g6.winner == 2, "le joueur 2 arrive le premier : il gagne");
+      game_init(&g6, &sc6); g6.p.pos = v3(12, 0, 0); g6.p.vel = v3(0, 0, 0); g6.p2.pos = v3(0, 0, 0);
+      for (int i = 0; i < 5; i++) game_update2(&g6, &a1, &a2, 1 / 60.0f);
+      CHECK(g6.state == 1 && g6.winner == 1, "le joueur 1 arrive le premier : il gagne");
+    }
+    game_set_race(false); game_set_players(1);
     game_init(&g6, &sc6);
-    CHECK(!g6.two, "retour a un seul joueur");
+    CHECK(!g6.two && !g6.race, "retour a un seul joueur");
 
     if (!fails) puts("OK : logique des objets");
     return fails ? 1 : 0;
