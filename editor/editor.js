@@ -580,6 +580,7 @@ async function loadGame() {
   $("#gWorlds").value = (gameInfo.worlds || []).map((w) => `${w.name}, ${w.count}`).join("\n");
   fillLevelInfo();
   renderChars(); renderTiles(); drawLogo(); renderSounds();
+  if (window.renderTheme) window.renderTheme();
 }
 function fillLevelInfo() {
   const lv = gameInfo.levels[curLevel] || {};

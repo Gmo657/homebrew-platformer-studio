@@ -8,6 +8,7 @@ static char s_wn[8][16]; static unsigned char s_wc[8];
 static char s_title[64], s_sub[100], s_endt[48], s_endx[260];
 static LogoRun s_logo[1400];
 static GameMeta s_meta;
+static GameTheme s_theme; static char s_tk[PS_THEME_TEXTS][44], s_tv[PS_THEME_TEXTS][44];
 static const char *s_text;
 static int s_off[PS_MAX_LEVELS], s_len[PS_MAX_LEVELS], s_n;
 static int s_coff[PS_MAX_CHARS], s_clen[PS_MAX_CHARS], s_cn;            /* personnages : sections « @char » */
@@ -49,6 +50,7 @@ static void copy_rest(const char *p, const char *e, char *out, int cap) {
 bool game_parse(const char *text, int len) {
     s_text = text; s_n = 0; s_cn = 0; s_cloaded = -1; s_title[0] = s_sub[0] = 0;
     s_meta.title = s_title; s_meta.subtitle = s_sub; s_meta.logoW = s_meta.logoH = 0; s_meta.logo = s_logo; s_meta.nlogo = 0; s_meta.timer = true; s_meta.ordered = true; s_meta.lives = 0; s_meta.nworlds = 0; s_meta.lang = 0;
+    { unsigned char *z = (unsigned char *)&s_theme; for (unsigned i = 0; i < sizeof s_theme; i++) z[i] = 0; }
     set_str(s_endt, "FELICITATIONS !"); set_str(s_endx, "VOUS AVEZ TERMINE TOUS LES NIVEAUX.|MERCI D'AVOIR JOUE !"); s_meta.endTitle = s_endt; s_meta.endText = s_endx;
     const char *p = text, *end = text + len;
     int cur = -1, ccur = -1;
@@ -78,6 +80,21 @@ bool game_parse(const char *text, int len) {
                 q = p + 5; int k = s_meta.nworlds++; s_wc[k] = (unsigned char)to_int(&q, le);
                 copy_rest(q, le, s_wn[k], sizeof s_wn[k]); s_meta.wname[k] = s_wn[k]; s_meta.wcount[k] = s_wc[k];
             }
+            else if (starts(p, le, "theme")) { q = p + 5; int i = to_int(&q, le); unsigned c = to_hex(&q, le); if (i >= 0 && i < PS_THEME_COLORS) s_theme.col[i] = 0x1000000u | c; }
+            else if (starts(p, le, "bgtop")) { q = p + 5; s_theme.bgTop = 0x1000000u | to_hex(&q, le); }
+            else if (starts(p, le, "bgbot")) { q = p + 5; s_theme.bgBottom = 0x1000000u | to_hex(&q, le); }
+            else if (starts(p, le, "text") && s_theme.ntext < PS_THEME_TEXTS) {      /* text CLE=VALEUR (la clé est le texte français d'origine) */
+                q = p + 4; while (q < le && *q == ' ') q++;
+                const char *eq = q; while (eq < le && *eq != '=') eq++;
+                if (eq < le) {
+                    int n = s_theme.ntext, k = 0;
+                    for (; q < eq && k < 43; q++) s_tk[n][k++] = *q;
+                    s_tk[n][k] = 0; k = 0;
+                    for (q = eq + 1; q < le && *q != '\r' && k < 43; q++) s_tv[n][k++] = *q;
+                    s_tv[n][k] = 0;
+                    s_theme.tkey[n] = s_tk[n]; s_theme.tval[n] = s_tv[n]; s_theme.ntext++;
+                }
+            }
             else if (starts(p, le, "lang")) { q = p + 4; while (q < le && *q == ' ') q++; s_meta.lang = (q + 1 < le && q[0] == 'e' && q[1] == 'n') ? 1 : 0; }
             else if (starts(p, le, "lives")) { q = p + 5; s_meta.lives = to_int(&q, le); }
             else if (starts(p, le, "endtitle")) copy_rest(p + 8, le, s_endt, sizeof s_endt);
@@ -97,6 +114,7 @@ bool game_parse(const char *text, int len) {
 }
 
 const GameMeta *game_meta(void) { return &s_meta; }
+const GameTheme *game_theme(void) { return &s_theme; }
 int level_count(void) { return s_n; }
 const SceneData *level_open(int i) {
     if (i < 0 || i >= s_n) return 0;

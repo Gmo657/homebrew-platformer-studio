@@ -8,6 +8,22 @@
 #define PS_RESET_NAME "SELECT"      /* nom de la touche « recommencer / crédits » (Wii : 1, Wii U : MINUS, web : R) */
 #endif
 
+/* ---------- thème : couleurs et textes personnalisables (voir « Apparence » dans l'éditeur) ----------
+ * Chaque rôle remplace une couleur d'origine du menu : toute couleur dessinée qui vaut la couleur d'origine est remplacée
+ * (les sprites des personnages ne sont pas touchés). Les textes personnalisés remplacent le texte français d'origine. */
+static void ps_rect_raw(int x, int y, int w, int h, uint32_t c) { gfx_rect(x, y, w, h, c); }
+static const uint32_t TH_DEF[PS_THEME_COLORS] = { 0xFFE24A, 0xFFFFFF, 0xBBD0FF, 0x203060, 0x402000, 0x102040, 0x25417A, 0x2F6FDB, 0x14233F, 0x60FF80, 0xFF6070, 0x3FA34D };
+static uint32_t thc(uint32_t c) {
+    const GameTheme *t = game_theme();
+    if (!t) return c;
+    for (int i = 0; i < PS_THEME_COLORS; i++) if (t->col[i] && c == TH_DEF[i]) return t->col[i] & 0xFFFFFF;
+    return c;
+}
+static void themed_rect(int x, int y, int w, int h, uint32_t c) { ps_rect_raw(x, y, w, h, thc(c)); }
+static void (*s_uiraw)(int, int, int, int, uint32_t);
+static void ui_rect(int x, int y, int w, int h, uint32_t c) { s_uiraw(x, y, w, h, thc(c)); }
+#define gfx_rect themed_rect
+
 /* ---------- Sauvegarde (niveaux terminés + meilleurs temps) ----------
  * Active seulement si la plateforme définit PS_SAVE_DIR (3DS, Wii, Wii U, PC). Un échec d'écriture est sans conséquence. */
 #ifdef PS_SAVE_DIR
@@ -155,7 +171,10 @@ static const struct { const char *fr, *en; } TR_TAB[] = {
     { "ROSE", "PINK" },
 };
 static const char *tr(const char *s) {
-    if (app_lang() != 1 || !s) return s;
+    if (!s) return s;
+    { const GameTheme *t = game_theme();                          /* textes personnalisés : prioritaires, quelle que soit la langue */
+      for (int i = 0; t && i < t->ntext; i++) { const char *a = s, *b = t->tkey[i]; while (*a && *a == *b) { a++; b++; } if (!*a && !*b) return t->tval[i]; } }
+    if (app_lang() != 1) return s;
     for (unsigned i = 0; i < sizeof TR_TAB / sizeof TR_TAB[0]; i++) {
         const char *a = s, *b = TR_TAB[i].fr;
         while (*a && *a == *b) { a++; b++; }
@@ -235,7 +254,7 @@ static int glyph_of(char c) {
 int text_width(const char *s, int scale) { s = tr(s); int n = 0; while (*s++) n++; return n ? n * 6 * scale - scale : 0; }
 
 static void (*s_rect)(int, int, int, int, uint32_t);      /* destination des rectangles : NULL = écran principal (gfx_rect) */
-static void rect_(int x, int y, int w, int h, uint32_t c) { if (s_rect) s_rect(x, y, w, h, c); else gfx_rect(x, y, w, h, c); }
+static void rect_(int x, int y, int w, int h, uint32_t c) { if (s_rect) s_rect(x, y, w, h, c); else themed_rect(x, y, w, h, c); }
 
 void text_draw(int x, int y, int scale, const char *s, uint32_t color) {
     s = tr(s);
@@ -639,6 +658,7 @@ static uint32_t mix(uint32_t a, uint32_t b, int k /*0..256*/) {
 
 static void background(const App *a, uint32_t sky) {
     uint32_t top = mix(sky, 0x1030A0, 150);
+    { const GameTheme *t = game_theme(); if (t && t->bgTop && t->bgBottom) { top = t->bgTop & 0xFFFFFF; sky = t->bgBottom & 0xFFFFFF; } }      /* fond personnalisé */
     for (int y = 0; y < 200; y += 8) gfx_rect(0, y, GFX_W, 8, mix(top, sky, y * 256 / 200));
     for (int i = 0; i < 4; i++) {                                    /* nuages qui défilent */
         float x = a->t * (6.0f + i * 3.0f) + i * 110.0f;
@@ -742,7 +762,7 @@ static void draw_title_screen(const App *a) {
         panel(x, y, w, h);
         text_draw(x + 12 - bl * 2, y + 10, 2, "<", 0xFFE24A);
         text_draw(x + w - 24 + bl * 2, y + 10, 2, ">", 0xFFE24A);
-        draw_skin(gfx_rect, x + 44, y + 5, 1, a->skin, a->t);
+        draw_skin(ps_rect_raw, x + 44, y + 5, 1, a->skin, a->t);
         { const char *nm = skin_name(a->skin); int ns = text_width(nm, 2) <= 96 ? 2 : 1; text_draw(x + 70, y + (ns == 2 ? 10 : 13), ns, nm, 0xFFFFFF); }
     }
     { char hint[32]; hint[0] = 0; cat(hint, sizeof hint, PS_RESET_NAME); cat(hint, sizeof hint, ": CREDITS");
@@ -762,8 +782,8 @@ static void draw_setup(const App *a) {
             const int x = 50 + k * 160, y = 62, w = 140, h = 104; bool sel = (a->players == 2) == (k == 1);
             panel(x, y, w, h);
             if (sel) { gfx_rect(x + 3, y + 3, w - 6, h - 6, 0x25417A); gfx_rect(x - 3, y - 3, w + 6, 3, 0xFFFFFF); gfx_rect(x - 3, y + h, w + 6, 3, 0xFFFFFF); gfx_rect(x - 3, y - 3, 3, h + 6, 0xFFFFFF); gfx_rect(x + w, y - 3, 3, h + 6, 0xFFFFFF); }
-            if (k == 0) draw_skin(gfx_rect, x + w / 2 - 12, y + 14, 2, a->skin, a->t);
-            else { draw_skin(gfx_rect, x + w / 2 - 38, y + 14, 2, a->skin, a->t); draw_skin(gfx_rect, x + w / 2 + 14, y + 14, 2, a->skin2, a->t + 1.0f); }
+            if (k == 0) draw_skin(ps_rect_raw, x + w / 2 - 12, y + 14, 2, a->skin, a->t);
+            else { draw_skin(ps_rect_raw, x + w / 2 - 38, y + 14, 2, a->skin, a->t); draw_skin(ps_rect_raw, x + w / 2 + 14, y + 14, 2, a->skin2, a->t + 1.0f); }
             const char *lb = k == 0 ? "1 JOUEUR" : "2 JOUEURS";
             text_draw(x + (w - text_width(lb, 2)) / 2, y + h - 24, 2, lb, sel ? 0xFFE24A : 0xFFFFFF);
         }
@@ -798,7 +818,7 @@ static void draw_setup(const App *a) {
         panel(x, y, w, h);
         text_draw(x + 12 - bl * 2, y + 40, 3, "<", 0xFFE24A);
         text_draw(x + w - 30 + bl * 2, y + 40, 3, ">", 0xFFE24A);
-        draw_skin(gfx_rect, x + w / 2 - 18, y + 10, 3, sk, a->t);
+        draw_skin(ps_rect_raw, x + w / 2 - 18, y + 10, 3, sk, a->t);
         { const char *nm = skin_name(sk); int ns = text_width(nm, 2) <= 170 ? 2 : 1; text_draw(x + (w - text_width(nm, ns)) / 2, y + h - 22, ns, nm, 0xFFFFFF); }
         text_center(184, 1, "< > : CHANGER   A : OK   B : RETOUR", 0xFFFFFF, 0x203060);
     }
@@ -848,7 +868,7 @@ static void draw_ending(const App *a) {
     st[k++] = (char)('0' + ng % 10); st[k] = 0;
     text_center(132, 1, st, 0xBBD0FF, 0xFFFFFFFF);
     if (a->timerOn && allT) { char tb[24]; fmt_time(tb, tot); char tl[40]; tl[0] = 0; cat(tl, sizeof tl, "TEMPS TOTAL "); cat(tl, sizeof tl, tb); text_center(146, 1, tl, 0xFFE24A, 0xFFFFFFFF); }
-    draw_skin(gfx_rect, 188, 166, 2, a->skin, a->t * 1.5f);
+    draw_skin(ps_rect_raw, 188, 166, 2, a->skin, a->t * 1.5f);
     if (((int)(a->t * 2.0f)) % 2 == 0) text_center(212, 1, "A: RETOUR AU TITRE", 0xFFFFFF, 0xFFFFFFFF);
 }
 
@@ -915,10 +935,10 @@ static void draw_menu(const App *a) {
             char bt[16]; fmt_time(bt, a->best[i]);
             text_draw(x + (TW - text_width(bt, 1)) / 2, y + TH - 11, 1, bt, 0xFFFFFF);
         }
-        if (t_bonus[i] > 0) draw_star(gfx_rect, x + TW / 2 - 18, y + TH - 12, 1);
+        if (t_bonus[i] > 0) draw_star(ps_rect_raw, x + TW / 2 - 18, y + TH - 12, 1);
         if (a->full[i]) { gfx_rect(x + 5, y + 5, 12, 12, 0x004A60); gfx_rect(x + 6, y + 6, 10, 10, 0x3FE0F0); gfx_rect(x + 9, y + 9, 4, 4, 0xE0FFFF); }       /* gemme : toutes les pièces */
         if (a->done[i]) { gfx_rect(x + TW - 17, y + 5, 12, 12, 0x805A00); gfx_rect(x + TW - 16, y + 6, 10, 10, 0xFFD21E); gfx_rect(x + TW - 13, y + 9, 4, 4, 0xFFF2A0); }
-        if (!unlocked(a, i)) { gfx_rect(x + 2, y + 2, TW - 4, TH - 4, 0x3A4256); draw_lock(gfx_rect, x + (TW - 14) / 2, y + (TH - 16) / 2, 1); }
+        if (!unlocked(a, i)) { gfx_rect(x + 2, y + 2, TW - 4, TH - 4, 0x3A4256); draw_lock(ps_rect_raw, x + (TW - 14) / 2, y + (TH - 16) / 2, 1); }
     }
     if (!unlocked(a, a->sel)) {
         char msg[48]; msg[0] = 0; char nn[8];
@@ -1092,7 +1112,7 @@ unsigned app_ui_signature(const App *a) {
 }
 
 void app_ui_draw(const App *a, void (*rect)(int, int, int, int, uint32_t)) {
-    s_rect = rect;
+    s_uiraw = rect; rect = ui_rect; s_rect = ui_rect;
     rect(0, 0, UI_W, UI_H, 0x14233F);
     rect(0, 0, UI_W, 4, 0x2F6FDB);
     UiBtn b[24]; int n = app_ui_buttons(a, b, 24);
@@ -1119,7 +1139,7 @@ void app_ui_draw(const App *a, void (*rect)(int, int, int, int, uint32_t)) {
             bool p2 = st == 3; int sk = p2 ? a->skin2 : a->skin;
             ln[0] = 0; cat(ln, sizeof ln, a->players == 2 ? (p2 ? "JOUEUR 2" : "JOUEUR 1") : "PERSONNAGE");
             text_draw((UI_W - text_width(ln, 2)) / 2, 44, 2, ln, p2 ? 0xFF9A9A : 0xFFFFFF);
-            draw_skin(rect, 148, 98, 2, sk, a->t);
+            draw_skin(s_uiraw, 148, 98, 2, sk, a->t);
             text_draw((UI_W - text_width(skin_name(sk), 1)) / 2, 156, 1, skin_name(sk), 0xFFE24A);
         }
     } else if (a->screen == 0 || a->screen == 3 || a->screen == 4) {
@@ -1129,7 +1149,7 @@ void app_ui_draw(const App *a, void (*rect)(int, int, int, int, uint32_t)) {
         { const char *sub = a->screen == 0 ? "TOUCHEZ UN BOUTON" : a->screen == 4 ? "BRAVO !" : "HOMEBREW PLATFORMER STUDIO";
           text_draw((UI_W - text_width(sub, 1)) / 2, 52, 1, sub, 0xBBD0FF); }
         if (a->screen == 0) {
-            draw_skin(rect, 148, 172, 2, a->skin, a->t);
+            draw_skin(s_uiraw, 148, 172, 2, a->skin, a->t);
             text_draw((UI_W - text_width(skin_name(a->skin), 1)) / 2, 228, 1, skin_name(a->skin), 0xFFE24A);
         }
         if (a->screen == 4) {
@@ -1181,7 +1201,7 @@ void app_ui_draw(const App *a, void (*rect)(int, int, int, int, uint32_t)) {
         uint32_t fill = u->id >= UI_LEVEL0 ? (lk ? 0x3A4256 : t_sky[u->id - UI_LEVEL0]) : 0x2F6FDB;
         rect(u->x, u->y, u->w, u->h, on ? 0xFFE24A : 0x0A1426);
         rect(u->x + 3, u->y + 3, u->w - 6, u->h - 6, fill);
-        if (lk) draw_lock(rect, u->x + (u->w - 14) / 2, u->y + (u->h - 16) / 2, 1);
+        if (lk) draw_lock(s_uiraw, u->x + (u->w - 14) / 2, u->y + (u->h - 16) / 2, 1);
         else if (u->id >= UI_LEVEL0) {
             int lv = u->id - UI_LEVEL0;
             rect(u->x + 3, u->y + u->h - 13, u->w - 6, 10, 0x3FA34D);
@@ -1192,7 +1212,7 @@ void app_ui_draw(const App *a, void (*rect)(int, int, int, int, uint32_t)) {
             text_draw(u->x + (u->w - text_width(num, 2)) / 2, u->y + 6, 2, num, 0xFFFFFF);
             if (a->timerOn && a->best[lv] > 0) { char bt[16]; fmt_time(bt, a->best[lv]); text_draw(u->x + (u->w - text_width(bt, 1)) / 2, u->y + u->h - 12, 1, bt, 0xFFFFFF); }
             if (a->done[lv]) { rect(u->x + u->w - 14, u->y + 5, 9, 9, 0x805A00); rect(u->x + u->w - 13, u->y + 6, 7, 7, 0xFFD21E); }
-            if (t_bonus[lv] > 0) draw_star(rect, u->x + u->w / 2 - 12, u->y + u->h - 11, 1);
+            if (t_bonus[lv] > 0) draw_star(s_uiraw, u->x + u->w / 2 - 12, u->y + u->h - 11, 1);
             if (a->full[lv]) { rect(u->x + 5, u->y + 5, 9, 9, 0x004A60); rect(u->x + 6, u->y + 6, 7, 7, 0x3FE0F0); }
         } else if (u->label) {
             int sc = u->h >= 48 ? 2 : 1; if (u->h >= 40 && u->h < 48) sc = 2;
